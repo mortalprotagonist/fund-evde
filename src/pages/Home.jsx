@@ -1,16 +1,190 @@
-import React from 'react';
-import { AppHeader } from '../components/shell/AppHeader';
-import { ExpenseView } from '../components/ExpenseTracker/ExpenseView';
-import { useExpenses } from '../hooks/useExpenses';
+import React, { useMemo, useState } from 'react';
+import { Link, useOutletContext } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { useExpenses, useIncomes, useBudgets } from '../hooks/useExpenses';
+import { AccountMenu } from '../components/shell/AccountMenu';
+import { LimitSheet } from '../components/shell/LimitSheet';
+import { homeStats, recentEntries, greeting } from '../lib/homeStats';
+import { recentRepeats, formatInr } from '../lib/quickAdd';
 import { exportExpenseCSV } from '../lib/exportCsv';
+import { toast } from '../lib/toast';
 
-// Step 1: Home still shows the existing expense view. Step 3 replaces it with the new Home.
-export const Home = () => {
-  const { expenses } = useExpenses();
+const fmtDay = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+const SectionHead = ({ title, to }) => (
+  <div className="flex items-center justify-between">
+    <h2 className="text-[15px] font-bold text-ink">{title}</h2>
+    <Link to={to} className="text-[13px] font-bold text-brand-ink">See all</Link>
+  </div>
+);
+
+const Hero = ({ s, onEditLimit }) => {
+  const over = s.state === 'over';
+  const wrap = 'rounded-[28px] px-5 pb-[18px] pt-5 text-white';
+  const muted = over ? 'text-rose-200' : 'text-indigo-200';
+  const badge = 'rounded-[10px] bg-white/15 px-2.5 py-1 text-xs font-bold';
+  const maxDay = Math.max(...s.week, 1);
+
+  if (s.state === 'track') {
+    const diff = s.spent - s.prevSpent;
+    const compare = s.prevSpent > 0 && diff !== 0
+      ? `${formatInr(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'} than by this day in ${s.prevMonthName}`
+      : `${s.count} ${s.count === 1 ? 'entry' : 'entries'} this month`;
+    return (
+      <section className={`${wrap} bg-hero`} aria-label="Spent this month">
+        <div className="flex items-center justify-between">
+          <span className={`text-[13px] font-semibold ${muted}`}>Spent in {s.monthName}</span>
+          {s.streak >= 2 && <span className={badge}>{s.streak}-day streak</span>}
+        </div>
+        <div className="my-2 mb-3 text-[52px] font-extrabold leading-[1.05] tracking-tight">{formatInr(s.spent)}</div>
+        <div className="flex h-[34px] items-end gap-1.5" aria-hidden="true">
+          {s.week.map((v, i) => (
+            <div key={i} className={`flex-1 rounded-[5px] ${i === 6 ? 'bg-gold' : 'bg-white/30'}`} style={{ height: `${Math.max(5, Math.round((v / maxDay) * 34))}px` }} />
+          ))}
+        </div>
+        <div className={`mt-2.5 text-[13px] ${muted}`}>{compare}</div>
+      </section>
+    );
+  }
+
   return (
-    <div className="relative mx-auto max-w-lg px-4 pb-28 pt-8">
-      <AppHeader onExport={() => exportExpenseCSV(expenses)} exportTitle="Export all expenses (CSV)" />
-      <ExpenseView />
+    <section className={`${wrap} ${over ? '' : 'bg-hero'}`} style={over ? { backgroundColor: '#7F1D3A' } : undefined} aria-label={over ? 'Over your limit' : 'Left to spend'}>
+      <div className="flex items-center justify-between">
+        <span className={`text-[13px] font-semibold ${muted}`}>{over ? `Over your ${s.monthName} limit` : `Left to spend in ${s.monthName}`}</span>
+        {over
+          ? <span className={badge}>Limit {formatInr(s.limit)}</span>
+          : s.streak >= 2 && <span className={badge}>{s.streak}-day streak</span>}
+      </div>
+      <div className="my-2 mb-3 text-[52px] font-extrabold leading-[1.05] tracking-tight">{over ? `${formatInr(s.over)} over` : formatInr(s.left)}</div>
+      <div className="h-2 overflow-hidden rounded bg-white/20" role="progressbar" aria-valuenow={s.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Share of limit spent">
+        <div className={`h-2 rounded ${over ? 'bg-rose-300' : 'bg-gold'}`} style={{ width: `${s.pct}%` }} />
+      </div>
+      <div className={`mt-2.5 flex justify-between text-[13px] ${muted}`}>
+        <span>{over ? `Spent ${formatInr(s.spent)}` : `About ${formatInr(s.perDay)} a day`}</span>
+        <span>{over ? `Resets on ${s.resetLabel}` : `${s.daysLeft} ${s.daysLeft === 1 ? 'day' : 'days'} left`}</span>
+      </div>
+      <button type="button" onClick={onEditLimit} className={`mt-2 text-xs font-bold underline underline-offset-2 ${muted}`}>Edit limit</button>
+    </section>
+  );
+};
+
+export const Home = () => {
+  const { currentUser } = useAuth();
+  const { openAdd } = useOutletContext();
+  const { expenses, loading: expensesLoading } = useExpenses();
+  const { incomes } = useIncomes();
+  const { budgets, setBudget, loading: budgetsLoading } = useBudgets();
+  const [limitOpen, setLimitOpen] = useState(false);
+
+  const limit = budgets.find((b) => b.timeFrame === 'monthly')?.amount || 0;
+  const stats = useMemo(() => homeStats(expenses, limit), [expenses, limit]);
+  const repeats = useMemo(() => recentRepeats(expenses.filter((e) => new Date(e.date) <= new Date())), [expenses]);
+  const recent = useMemo(() => recentEntries(expenses, incomes), [expenses, incomes]);
+  const coming = stats.upcoming.slice(0, 2);
+
+  const name = currentUser?.displayName?.split(' ')[0] || currentUser?.email?.split('@')[0] || '';
+  const ready = !expensesLoading && !budgetsLoading;
+
+  const saveLimit = (value) => {
+    Promise.resolve(setBudget('monthly', value)).catch(() => toast.error('Could not save the limit. Try again.'));
+  };
+
+  return (
+    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5">
+      <header className="flex items-center justify-between">
+        <div>
+          <div className="text-[13px] font-semibold text-muted">{greeting()}</div>
+          <div className="text-[22px] font-extrabold tracking-tight text-ink">{name}</div>
+        </div>
+        <AccountMenu onExport={() => exportExpenseCSV(expenses)} />
+      </header>
+
+      {ready
+        ? <Hero s={stats} onEditLimit={() => setLimitOpen(true)} />
+        : <div className="h-[196px] animate-pulse rounded-[28px] bg-line" aria-hidden="true" />}
+
+      {ready && expenses.length === 0 && incomes.length === 0 && (
+        <p className="rounded-2xl border border-dashed border-line bg-surface p-4 text-center text-sm text-muted">
+          Nothing here yet. Tap <b className="text-ink">+</b> to log your first expense. It takes about five seconds.
+        </p>
+      )}
+
+      {repeats.length > 0 && (
+        <section aria-label="Repeat a recent entry" className="flex flex-col gap-2">
+          <h2 className="text-[15px] font-bold text-ink">Log it again</h2>
+          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 hide-scrollbar">
+            {repeats.map((r) => (
+              <button
+                key={`${r.categoryId}-${r.amount}`}
+                type="button"
+                onClick={() => openAdd(r)}
+                className="flex h-11 flex-none items-center gap-2 rounded-2xl border border-line bg-surface px-3.5 text-sm font-semibold text-ink"
+              >
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: r.colorHex }} />
+                {r.categoryName}
+                <b className="font-extrabold">{formatInr(r.amount)}</b>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {coming.length > 0 && (
+        <section aria-label="Coming up" className="flex flex-col gap-0.5">
+          <SectionHead title="Coming up" to="/activity" />
+          {coming.map((e) => (
+            <div key={e.id} className="flex h-14 items-center gap-3">
+              <span className="flex h-11 w-11 flex-none flex-col items-center justify-center rounded-[14px] bg-brand-soft leading-none text-brand-ink">
+                <b className="text-[15px]">{new Date(e.date).getDate()}</b>
+                <span className="text-[10px] font-bold uppercase">{new Date(e.date).toLocaleDateString('en-IN', { month: 'short' })}</span>
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold text-ink">{e.note || e.categoryName}</div>
+                <div className="text-xs text-muted">{e.categoryName}{e.paymentMethod && e.paymentMethod !== 'In Hand' ? ` · ${e.paymentMethod}` : ''}</div>
+              </div>
+              <span className="text-[15px] font-bold text-ink">{formatInr(e.amount)}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {ready && stats.state === 'track' && coming.length === 0 && (
+        <button
+          type="button"
+          onClick={() => setLimitOpen(true)}
+          className="flex items-center gap-3 rounded-[18px] border border-dashed border-brand bg-brand-soft p-3.5 text-left"
+        >
+          <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-surface text-lg font-bold text-brand-ink">◎</span>
+          <span className="flex-1">
+            <span className="block text-sm font-bold text-brand-ink">Set a monthly limit</span>
+            <span className="block text-xs text-muted">Optional. See what is left to spend each day.</span>
+          </span>
+          <span className="text-lg text-brand-ink">›</span>
+        </button>
+      )}
+
+      {recent.length > 0 && (
+        <section aria-label="Recent" className="flex flex-col gap-0.5">
+          <SectionHead title="Recent" to="/activity" />
+          {recent.map((r) => (
+            <div key={r.id} className="flex h-[52px] items-center gap-3">
+              <span
+                className="flex h-10 w-10 flex-none items-center justify-center rounded-xl text-base font-extrabold"
+                style={{ backgroundColor: `${r.colorHex || '#4F46E5'}22`, color: r.colorHex || '#4F46E5' }}
+              >
+                {(r.sub[0] || '?').toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold text-ink">{r.title}</div>
+                <div className="text-xs text-muted">{r.sub} · {fmtDay(r.date)}</div>
+              </div>
+              <span className={`text-[15px] font-bold ${r.income ? 'text-money-in' : 'text-ink'}`}>{r.income ? '+' : ''}{formatInr(r.amount)}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {limitOpen && <LimitSheet current={limit} onSave={saveLimit} onClose={() => setLimitOpen(false)} />}
     </div>
   );
 };

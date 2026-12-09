@@ -82,10 +82,12 @@ There is **no backend server, no API routes and no environment variables**; all 
     ├── lib/toast.js            # Event-based toast API: toast.info/success/error(...)
     ├── lib/exportCsv.js        # exportExpenseCSV / exportDebtCSV
     ├── lib/quickAdd.js         # Pure helpers: local dates, usage sorting, recentRepeats, amount cleaning
-    ├── components/shell/       # AppShell (layout), BottomNav, QuickAdd (the add sheet), AppHeader
+    ├── lib/homeStats.js        # Pure: homeStats (spent/left/over, streak, week bars, upcoming), recentEntries, greeting
+    ├── components/shell/       # AppShell (layout), BottomNav, QuickAdd (add sheet), LimitSheet, AccountMenu, AppHeader
     ├── pages/
     │   ├── Login.jsx           # Sign in / sign up toggle
-    │   ├── Home.jsx            # Header + existing ExpenseView (replaced by new Home in step 3)
+    │   ├── Home.jsx            # New Home: hero (3 states), Log it again, Coming up, Recent
+    │   ├── Activity.jsx        # TEMPORARY: header + the full old ExpenseView until step 4
     │   ├── People.jsx          # Debt summary and people list
     │   ├── ComingSoon.jsx      # Placeholder for Activity, Plan, Insights tabs
     │   └── PersonDetail.jsx    # One person's balance + history + settle/delete
@@ -224,6 +226,13 @@ Auth user (uid) ──< people ──< transactions
 - **In-app** (`useNotifications`, pure & memoised): daily reminder after 19:00 if nothing logged today; budget ≥ 80 % (warning) / ≥ 100 % (danger); logging streak ≥ 3 days. Randomised messages. `NotificationBanner` lets the user dismiss each one per day (`localStorage`).
 - **Push** (`NotificationPrompt` → `lib/oneSignal.js`): user opts in → browser permission → OneSignal init (lazy) → `Notifications.requestPermission` + `PushSubscription.optIn`. Pushes themselves are sent from the OneSignal dashboard; nothing in this repo sends them.
 
+### 7.8 Home (step 3)
+`Home.jsx` reads `useExpenses`, `useIncomes` and `useBudgets`, and calls `homeStats()` (`lib/homeStats.js`). The hero state is **derived, not stored**: a **monthly budget** document means a limit exists.
+- no monthly budget → **track**: "Spent in <month>", 7-day bars, comparison with the same days last month
+- budget and spent ≤ limit → **limit**: left to spend, progress bar, per-day allowance for the remaining days (excluding today), days left
+- spent > limit → **over**: "₹X over", calm dark-red card, reset date
+"Spent" counts only entries dated up to now. Entries dated later are "Coming up" (first two shown). "Log it again" shows the most repeated category + amount pairs (last 60 entries); tapping one opens `QuickAdd` pre-filled (`openAdd(preset)` via the outlet context). The streak is consecutive days with an entry, counting back from today or yesterday. "Set a monthly limit" and "Edit limit" use `LimitSheet` → `setBudget('monthly', n)`. The avatar opens `AccountMenu` (dark mode, export, log out). The calendar month is used; a custom month start day is not built yet.
+
 ### 7.7 CSV export
 The download button in the header exports **expenses** (grouped by year) on Home or **debt transactions** on People (`lib/exportCsv.js`). Generated client-side with `Blob`.
 
@@ -285,6 +294,7 @@ Other security notes: no email verification, no password reset, no rate limiting
 | `theme` | `light` / `dark` (ThemeToggle toggles the `dark` class on `<html>`) |
 | `fundEvde_notifPromptDismissed` | user dismissed the push opt-in card |
 | `fundEvde_dismissedNotifs` | per-day dismissed in-app notification ids |
+| `fundEvde_lastPayment` | last payment method chosen in the quick-add sheet |
 | `people`, `transactions`, `expenses`, `categories`, `budgets`, `incomes`, `incomeSources` | **only** used by the dead `isMock` mode |
 
 ---
@@ -332,9 +342,15 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 
 Newest first. Add an entry for every meaningful change.
 
+### 2026-12-10: Phase 1 step 3, new Home
+- `Home.jsx` rewritten: greeting, hero card in three states (track / limit / over, derived from the monthly budget), "Log it again" chips that open the add sheet pre-filled, Coming up (future-dated entries), Recent (expenses and money in), account menu. See §7.8.
+- The old full expense view (history, charts, budgets, delete) moved to the **Activity** tab (`Activity.jsx`) as a temporary home; step 4 replaces it.
+- New: `lib/homeStats.js`, `components/shell/AccountMenu.jsx`, `LimitSheet.jsx`. `QuickAdd` accepts a `preset`; `AppShell` shares `openAdd(preset)` through the outlet context. `useBudgets` now returns `loading`.
+- Quick add now allows future dates.
+
 ### 2026-12-10: Phase 1 step 2, quick-add sheet
 - New `QuickAdd` sheet (amount-first, one screen with Expense / Money in / Lend-Owe tabs) replaces the add chooser and the `ExpenseForm` and `IncomeForm` modals (deleted). Chips for categories (sorted by use), sources and people; Today / Yesterday / Pick date; note and payment method behind one link; "Log it again" chips for the most repeated entries; last payment method remembered.
-- Dates now use the local calendar day (`lib/quickAdd.js`). The old forms used the UTC date, so entries logged between 00:00 and 05:30 IST were dated the previous day. Past dates are stored at local noon. Future dates are blocked.
+- Dates now use the local calendar day (`lib/quickAdd.js`). The old forms used the UTC date, so entries logged between 00:00 and 05:30 IST were dated the previous day. Past and future dates are stored at local noon; future-dated entries appear under Coming up on Home.
 - Entries are saved without awaiting Firestore, so adding works offline.
 - Lost for now: deleting categories and income sources from inside the add form (categories can still be deleted in `ExpenseView`; income sources have no delete UI until settings, step 8).
 - `TransactionForm` stays for `PersonDetail`.

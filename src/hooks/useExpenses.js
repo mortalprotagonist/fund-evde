@@ -195,6 +195,7 @@ export const useExpenses = () => {
 export const useBudgets = () => {
   const { currentUser } = useAuth();
   const [budgets, setBudgets] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -207,6 +208,7 @@ export const useBudgets = () => {
     const qRef = query(collection(db, 'budgets'), where('userId', '==', currentUser.uid));
     const unsub = onSnapshot(qRef, (snap) => {
       setBudgets(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      setLoading(false);
     });
 
     return () => unsub();
@@ -237,7 +239,7 @@ export const useBudgets = () => {
     }
   };
 
-  return { budgets, setBudget };
+  return { budgets, setBudget, loading };
 };
 
 // ── Income Sources hook (mirrors useCategories) ────────────────────────────────

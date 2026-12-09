@@ -41,13 +41,13 @@ const Label = ({ children }) => (
   <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-muted">{children}</div>
 );
 
-const Sheet = ({ onClose, expenses, people, onAddExpense, onAddIncome, onAddDebt }) => {
+const Sheet = ({ preset, onClose, expenses, people, onAddExpense, onAddIncome, onAddDebt }) => {
   const { categories, addCategory } = useCategories();
   const { incomeSources, addIncomeSource } = useIncomeSources();
 
   const [kind, setKind] = useState('expense');
-  const [amount, setAmount] = useState('');
-  const [categoryId, setCategoryId] = useState(null);   // null = not touched, use the most used
+  const [amount, setAmount] = useState(preset?.amount != null ? String(preset.amount) : '');
+  const [categoryId, setCategoryId] = useState(preset?.categoryId ?? null);   // null = not touched, use the most used
   const [sourceId, setSourceId] = useState(null);
   const [personId, setPersonId] = useState(null);
   const [debtType, setDebtType] = useState('lend');
@@ -55,8 +55,8 @@ const Sheet = ({ onClose, expenses, people, onAddExpense, onAddIncome, onAddDebt
   const [newName, setNewName] = useState('');
   const [dateMode, setDateMode] = useState('today');
   const [customDate, setCustomDate] = useState(localDateStr());
-  const [note, setNote] = useState('');
-  const [payment, setPayment] = useState(readPayment);
+  const [note, setNote] = useState(preset?.note ?? '');
+  const [payment, setPayment] = useState(() => preset?.paymentMethod ?? readPayment());
   const [showMore, setShowMore] = useState(false);
 
   useEffect(() => {
@@ -79,7 +79,9 @@ const Sheet = ({ onClose, expenses, people, onAddExpense, onAddIncome, onAddDebt
 
   const dateStr = dateMode === 'today'
     ? localDateStr()
-    : dateMode === 'yesterday' ? localDateStr(addDays(new Date(), -1)) : customDate;
+    : dateMode === 'yesterday' ? localDateStr(addDays(new Date(), -1))
+    : dateMode === 'tomorrow' ? localDateStr(addDays(new Date(), 1)) : customDate;
+  const isFuture = dateStr > localDateStr();
 
   const value = Math.round(parseFloat(amount) * 100) / 100;
   const needsName = (kind === 'expense' && selectedCategory === 'new')
@@ -87,8 +89,7 @@ const Sheet = ({ onClose, expenses, people, onAddExpense, onAddIncome, onAddDebt
     || (kind === 'debt' && selectedPerson === 'new');
   const canSave = Number.isFinite(value) && value > 0
     && (!needsName || newName.trim().length > 0)
-    && (kind !== 'debt' || selectedPerson !== null)
-    && dateStr <= localDateStr();
+    && (kind !== 'debt' || selectedPerson !== null);
 
   const switchKind = (k) => { setKind(k); setAdding(false); setNewName(''); };
 
@@ -260,18 +261,24 @@ const Sheet = ({ onClose, expenses, people, onAddExpense, onAddIncome, onAddDebt
           <div className="flex flex-wrap items-center gap-2">
             <Chip active={dateMode === 'today'} onClick={() => setDateMode('today')}>Today</Chip>
             <Chip active={dateMode === 'yesterday'} onClick={() => setDateMode('yesterday')}>Yesterday</Chip>
+            <Chip active={dateMode === 'tomorrow'} onClick={() => setDateMode('tomorrow')}>Tomorrow</Chip>
             <Chip active={dateMode === 'custom'} onClick={() => setDateMode('custom')}>Pick date</Chip>
             {dateMode === 'custom' && (
               <input
                 type="date"
                 aria-label="Date"
-                max={localDateStr()}
                 value={customDate}
                 onChange={(e) => setCustomDate(e.target.value || localDateStr())}
                 className="min-h-10 rounded-full border border-line bg-surface px-3 text-sm font-semibold outline-none focus:border-brand"
               />
             )}
           </div>
+
+          {isFuture && (
+            <p className="mt-2 text-xs text-muted">
+              Planned for {new Date(`${dateStr}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}. It shows under Coming up and counts as spent from that day.
+            </p>
+          )}
 
           <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className="mt-5 text-sm font-bold text-brand-ink">
             {showMore ? 'Hide note and payment' : 'Add note and payment'}

@@ -12,6 +12,8 @@ export const AppShell = () => {
   const { expenses, addExpense } = useExpenses();
   const { addIncome } = useIncomes();
   const [addOpen, setAddOpen] = useState(false);
+  const [preset, setPreset] = useState(null);
+  const openAdd = (p = null) => { setPreset(p); setAddOpen(true); };
 
   const handleAddDebt = async (data) => {
     const personId = data.personId === 'new'
@@ -23,10 +25,11 @@ export const AppShell = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-950 text-ink transition-colors duration-300">
-      <Outlet />
-      <BottomNav onAdd={() => setAddOpen(true)} />
+      <Outlet context={{ openAdd }} />
+      <BottomNav onAdd={() => openAdd()} />
       <QuickAdd
         isOpen={addOpen}
+        preset={preset}
         onClose={() => setAddOpen(false)}
         expenses={expenses}
         people={people}
