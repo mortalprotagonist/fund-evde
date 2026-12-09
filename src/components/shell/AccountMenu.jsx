@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, LogOut, Trash2 } from 'lucide-react';
+import { Download, LogOut, Settings as SettingsIcon, Trash2 } from 'lucide-react';
 import { ThemeToggle } from '../ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
 
@@ -47,6 +47,9 @@ export const AccountMenu = ({ onExport, exportLabel = 'Export expenses (CSV)' })
                 <Download size={18} className="text-muted" />{exportLabel}
               </button>
             )}
+            <Link to="/settings" role="menuitem" onClick={() => setOpen(false)} className={row}>
+              <SettingsIcon size={18} className="text-muted" />Settings
+            </Link>
             <Link to="/trash" role="menuitem" onClick={() => setOpen(false)} className={row}>
               <Trash2 size={18} className="text-muted" />Trash
             </Link>

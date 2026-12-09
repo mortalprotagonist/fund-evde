@@ -62,7 +62,7 @@ export const prevLabel = (type, prevWin, partial) => {
 export const categoryBreakdown = (expenses) => {
   const map = new Map();
   expenses.forEach((e) => {
-    const key = e.categoryId ?? e.categoryName ?? 'none';
+    const key = e.categoryName ?? e.categoryId ?? 'none';
     const cur = map.get(key) || { id: key, name: e.categoryName || 'Other', colorHex: e.colorHex || '#94A3B8', amount: 0, count: 0 };
     cur.amount += e.amount; cur.count += 1;
     map.set(key, cur);

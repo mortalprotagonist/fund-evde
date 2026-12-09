@@ -95,6 +95,13 @@ export const useCategories = () => {
     return () => unsub();
   }, [currentUser]);
 
+  // The built-in list is only shown (not stored) until the person changes it. Before the first change
+  // we store it, so adding or deleting one category never makes the rest disappear.
+  const storeDefaults = async (skipId) => {
+    const virtual = categories.filter((c) => c.id.startsWith('default-') && c.id !== skipId);
+    await Promise.all(virtual.map(({ name, colorHex }) => addDoc(collection(db, 'categories'), { name, colorHex, userId: currentUser.uid })));
+  };
+
   const addCategory = async (catData) => {
     if (!currentUser) throw new Error("Not logged in");
     if (isMock) {
@@ -104,31 +111,23 @@ export const useCategories = () => {
       setCategories([...localCategories.filter(c => !c.userId || c.userId === currentUser.uid)]);
       return newCat.id;
     }
+    if (categories.length > 0 && categories.every((c) => c.id.startsWith('default-'))) await storeDefaults();
     const docRef = await addDoc(collection(db, 'categories'), { ...catData, userId: currentUser.uid });
     return docRef.id;
   };
 
+  // Entries keep their own copy of the category name and colour, so deleting a category never touches them.
   const deleteCategory = async (id) => {
     if (!currentUser) throw new Error("Not logged in");
-    // Prevent deleting default virtual categories if they haven't been pushed to DB (id starts with default-)
-    if (id.startsWith('default-')) {
-      toast.info("Built-in categories cannot be deleted");
-      return; 
-    }
-    
+    if (categories.length <= 1) { toast.info('Keep at least one category'); return; }
     if (isMock) {
       localCategories = localCategories.filter(c => c.id !== id);
-      localExpenses = localExpenses.filter(e => e.categoryId !== id); // Cascade delete
       saveLocal();
       setCategories([...localCategories.filter(c => !c.userId || c.userId === currentUser.uid)]);
-      // note: useExpenses needs a way to refresh, but it auto-reloads lightly over storage if we managed context right,
-      // or we can just let a manual refresh fix it. 
       return;
     }
-
+    if (id.startsWith('default-')) { await storeDefaults(id); return; }
     await deleteDoc(doc(db, 'categories', id));
-    // Cascade delete related expenses if we want strict consistency (Not strictly necessary for the UI to not crash, but keeps DB clean)
-    // We'll leave it simple for Firestore and assume manual cleanup for now unless deeply requested.
   };
 
   return { categories, loading, addCategory, deleteCategory };
@@ -329,28 +328,35 @@ export const useIncomeSources = () => {
     return () => unsub();
   }, [currentUser]);
 
+  const storeDefaults = async (skipId) => {
+    const virtual = incomeSources.filter((x) => x.id.startsWith('isrc-default-') && x.id !== skipId);
+    await Promise.all(virtual.map(({ name, colorHex }) => addDoc(collection(db, 'incomeSources'), { name, colorHex, userId: currentUser.uid })));
+  };
+
   const addIncomeSource = async (srcData) => {
     if (!currentUser) throw new Error('Not logged in');
     if (isMock) {
-      const newSrc = { id: Date.now().toString(), userId: currentUser.uid, ...srcData };
+      const newSrc = { id: `${Date.now()}`, userId: currentUser.uid, ...srcData };
       localIncomeSources.push(newSrc);
       saveLocalIncome();
       setIncomeSources([...localIncomeSources.filter(s => !s.userId || s.userId === currentUser.uid)]);
       return newSrc.id;
     }
+    if (incomeSources.length > 0 && incomeSources.every((x) => x.id.startsWith('isrc-default-'))) await storeDefaults();
     const docRef = await addDoc(collection(db, 'incomeSources'), { ...srcData, userId: currentUser.uid });
     return docRef.id;
   };
 
   const deleteIncomeSource = async (id) => {
     if (!currentUser) throw new Error('Not logged in');
-    if (id.startsWith('isrc-default-')) { toast.info('Built-in sources cannot be deleted'); return; }
+    if (incomeSources.length <= 1) { toast.info('Keep at least one source'); return; }
     if (isMock) {
       localIncomeSources = localIncomeSources.filter(s => s.id !== id);
       saveLocalIncome();
       setIncomeSources([...localIncomeSources.filter(s => !s.userId || s.userId === currentUser.uid)]);
       return;
     }
+    if (id.startsWith('isrc-default-')) { await storeDefaults(id); return; }
     await deleteDoc(doc(db, 'incomeSources', id));
   };
 

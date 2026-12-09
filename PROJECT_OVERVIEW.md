@@ -21,7 +21,7 @@ Two tools in one app, reached from the bottom tabs (Home = this month at a glanc
 1. **Expense tracker** – log expenses and income ("credits"), organise by category/source, set a monthly limit, see any period (week, month, year, custom) in Activity and Insights (category donut, bars, comparison with the previous period), and export CSV.
 2. **Debt tracker** – track money lent to / borrowed from people ("who owes whom"). Each person has a running balance, a transaction history, and a "settle up" flow.
 
-Extras: dark mode, in-app smart notifications (budget warnings, daily reminder, streaks), optional web push via OneSignal, CSV export, installable/offline-capable PWA.
+Extras: Settings (categories, sources, password reset, delete account), dark mode, in-app smart notifications (budget warnings, daily reminder, streaks), optional web push via OneSignal, CSV export, installable/offline-capable PWA.
 
 Currency is hard-coded to INR (₹) and the locale is `en-IN` for dates in CSV exports.
 
@@ -96,6 +96,7 @@ There is **no backend server, no API routes and no environment variables**; all 
     │   ├── Activity.jsx        # List | Insights switch, period control, filters, day groups, paging, edit, swipe, undo
     │   ├── People.jsx          # Net position, filter chips, search, people list
     │   ├── Trash.jsx           # Deleted entries: Restore, Delete forever (two taps), Empty trash
+    │   ├── Settings.jsx        # Account, dark mode, export, categories and money-in sources (add/delete), password reset, delete account
     │   ├── ComingSoon.jsx      # Placeholder for the Plan tab
     │   └── PersonDetail.jsx    # One person: balance, Add / Settle up / Remind, timeline with running balance, delete
     └── components/
@@ -139,7 +140,7 @@ No Redux/Zustand. State = React `useState` inside hooks + `AuthContext`. Page-le
 
 ## 5. Authentication & users
 
-- Provider: **Firebase Auth, email + password** (`signInWithEmailAndPassword`, `createUserWithEmailAndPassword`). No Google/phone sign-in, no email verification, no password reset UI.
+- Provider: **Firebase Auth, email + password** (`signInWithEmailAndPassword`, `createUserWithEmailAndPassword`). No Google/phone sign-in, no email verification. Password reset is an email link from Settings.
 - `AuthContext` subscribes to `onAuthStateChanged`; while resolving it renders a full-screen spinner ("Starting Fund Evde...") so protected routes never flash.
 - `ProtectedRoute` (in `App.jsx`) redirects unauthenticated users to `/login`; unknown paths redirect to `/`.
 - **How a user is stored:** the user record exists only in Firebase Auth (uid, email). **There is no `users` collection.** A user's data is linked purely by a `userId` field (= Firebase `uid`) written on every document they create.
@@ -182,7 +183,7 @@ Dates are stored as **ISO-8601 strings** (not Firestore `Timestamp`s); amounts a
 
 **`categories/{id}`**: `userId`, `name`, `colorHex`.
 **`incomeSources/{id}`**: `userId`, `name`, `colorHex`.
-> Defaults are **virtual**: if a user has none, the UI shows built-ins with ids `default-N` (categories: Food, Travel, Rent, Entertainment, Side Hustle) and `isrc-default-N` (sources: Salary/Stipend, Freelance, Scholarship, Side Hustle, Pocket Money, Gift/Other). They are not in Firestore until the user adds a real one, and cannot be deleted.
+> Defaults are **virtual**: if a user has none, the UI shows built-ins with ids `default-N` (categories: Food, Travel, Rent, Entertainment, Side Hustle) and `isrc-default-N` (sources: Salary/Stipend, Freelance, Scholarship, Side Hustle, Pocket Money, Gift/Other). They are not in Firestore until the user adds or deletes one in Settings (or adds one while adding an entry); at that moment the built-ins are stored as real documents so none vanish.
 
 **`budgets/{id}`**: `userId`, `timeFrame` (`weekly`|`monthly`|`yearly`), `amount`. One doc per (user, timeFrame); `setBudget` updates the existing doc or creates one.
 
@@ -198,7 +199,8 @@ Auth user (uid) ──< people ──< transactions
 - Adding a lend/borrow transaction → `recordTransaction()`: one atomic `writeBatch` that creates the transaction **and** applies `increment(±amount)` to `people.totalBalance`.
 - Deleting a transaction → `removeTransaction(tx)`: one atomic batch that sets `deletedAt` (Trash) and applies the reverse `increment`. `restoreTransaction(tx)` removes `deletedAt` and applies the effect again in one batch. `purgeTransaction(tx)` deletes the document only (balance was already adjusted).
 - Deleting a person → `deletePerson(id)`: deletes that person's `transactions` (filtered by `userId` + `personId`, in batches of 400), then the person. A failure midway leaves the person in place so it can be retried.
-- Deleting a category → delete category only; its expenses remain (they keep the copied name/colour).
+- Deleting a category or source (Settings) → deletes that document only; entries remain (they keep the copied name/colour). The last one cannot be deleted.
+- Deleting the account → `deleteAllUserData` removes every document with the user's `userId` (7 collections), then `deleteUser`.
 
 ---
 
@@ -239,7 +241,7 @@ The avatar menu exports **expenses** (grouped by year) on Home or **lend/borrow 
 - no monthly budget → **track**: "Spent in <month>", 7-day bars, comparison with the same days last month
 - budget and spent ≤ limit → **limit**: left to spend, progress bar, per-day allowance for the remaining days (excluding today), days left
 - spent > limit → **over**: "₹X over", calm dark-red card, reset date
-"Spent" counts only entries dated up to now. Entries dated later are "Coming up" (first two shown). "Log it again" shows the most repeated category + amount pairs (last 60 entries); tapping one opens `QuickAdd` pre-filled (`openAdd(preset)` via the outlet context). The streak is consecutive days with an entry, counting back from today or yesterday. "Set a monthly limit" and "Edit limit" use `LimitSheet` → `setBudget('monthly', n)`. Under the hero: the push opt-in card and the reminder / streak banners. A link at the bottom opens `/activity?view=charts` (Insights). The avatar opens `AccountMenu` (dark mode, export, Trash, log out). The calendar month is used; a custom month start day is not built yet.
+"Spent" counts only entries dated up to now. Entries dated later are "Coming up" (first two shown). "Log it again" shows the most repeated category + amount pairs (last 60 entries); tapping one opens `QuickAdd` pre-filled (`openAdd(preset)` via the outlet context). The streak is consecutive days with an entry, counting back from today or yesterday. "Set a monthly limit" and "Edit limit" use `LimitSheet` → `setBudget('monthly', n)`. Under the hero: the push opt-in card and the reminder / streak banners. Tapping the hero opens `/activity?view=charts` (Insights); the Edit limit button inside it does not. The avatar opens `AccountMenu` (dark mode, export, Settings, Trash, log out). The calendar month is used; a custom month start day is not built yet.
 
 ### 7.9 Activity (step 4)
 `Activity.jsx` merges expenses and money in (`toEntries`) and shows one period at a time: Week (Mon–Sun), Month, Year or a Custom from/to range, with previous/next arrows. `FiltersSheet` filters by type, category or source, payment method, amount range and sort order (active filters show as removable chips; the sheet's button shows the live match count). Entries are grouped by day with a daily total (or one flat list when sorted by amount). Only 30 rows show at first; "Show 30 more" reveals more, and paging resets when the period or filters change. Tap a row to edit it (same `QuickAdd` sheet in edit mode, with a delete button); swipe a row left for Edit / Delete. **Delete moves the entry to Trash** (see §7.10) and shows a 6-second Undo toast that restores it. Debt (lend/borrow) transactions are not shown here; they live under People. A **List | Insights** switch at the top changes the view (`?view=charts` in the URL, `replace` navigation so Back is not polluted); the period stays the same when switching, filters apply to the list only.
@@ -249,6 +251,9 @@ Deleting an expense or money-in entry only sets `deletedAt` (ISO timestamp) on t
 
 ### 7.11 People (step 6)
 `People.jsx` shows the **net position** (everyone's balances added up: "Overall, people owe you ₹X" / "you owe ₹X" / "Everything is settled") with "They owe you" and "You owe" totals underneath, filter chips (All / Owe you / You owe / Settled, each with a count), a name search once there are 6 or more people, and the list sorted by biggest open balance with settled people last and dimmed. Each row shows the status and when the last entry was made. Balances within half a paisa of zero count as settled (`lib/people.js`, `roundMoney`). Deleted entries go to the shared Trash (§7.10).
+
+### 7.13 Settings (step 8a)
+`/settings` (from the avatar menu). Account (email, dark mode, CSV export), `ManageList` for categories and money-in sources (add by name, delete with a confirm; entries keep their own name and colour, so deleting never changes history; at least one must remain), password reset email (`sendPasswordResetEmail`), log out, and Delete account. Delete account asks for the password, re-checks it (`reauthenticateWithCredential`), erases every document with the person's `userId` in all seven collections (`lib/accountData.js`, batches of 400), then `deleteUser` and clears local storage. Data is erased before the sign-in so the rules still allow it. The built-in category/source lists are virtual until the first change; `useCategories`/`useIncomeSources` now store them first so adding or deleting one never makes the rest vanish. `categoryBreakdown` groups by category name so old default ids and stored ids merge in Insights. Not built yet (step 8b): usage mode, hide amounts, month start day, onboarding.
 
 ### 7.12 Insights (step 7)
 `InsightsView` (`components/activity/InsightsView.jsx`) is the "Insights" view of the Activity page (`/activity?view=charts`; the old `/insights` address redirects there; Home links to it too). It receives the period window and the data from Activity. `lib/insights.js` holds the logic:
@@ -293,7 +298,7 @@ service cloud.firestore {
 ```
 The earlier caveat (`deletePerson` queried `transactions` without a `userId` filter, which strict rules would reject) is fixed.
 
-Other security notes: no email verification, no password reset, no rate limiting beyond Firebase defaults, no Firebase App Check.
+Other security notes: no email verification, no rate limiting beyond Firebase defaults, no Firebase App Check.
 
 ---
 
@@ -341,19 +346,19 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 
 **Correctness / data**
 - ~~`people.totalBalance` read-modify-write~~ fixed: the balance now changes with `increment()` inside the same batch as the transaction. Balances that were already corrupted are not repaired; a one-off recompute from transactions can be added.
-- Category deletion still leaves expenses pointing at a removed category (they keep the copied name and colour).
+- Deleting a category leaves its expenses pointing at a removed id (they keep the copied name and colour, so nothing breaks).
 - Money is stored as floating-point numbers; consider integer paise.
 - Dates are ISO strings in the user's local timezone context; consider Firestore `Timestamp` and an indexed `date` field with `orderBy`/range queries (needed once data grows, since all documents are currently downloaded).
 - Expenses and income can be edited in place from Activity (`updateExpense` / `updateIncome`). Delete moves an entry (expense, money in, or lend/borrow) to a 30-day Trash (step 5/6).
 
 **Security**
 - `firestore.rules` is in the repo but **not yet deployed or emulator-tested**; deploy with the Firebase CLI and consider App Check (see [§8](#8-security-model)).
-- No email verification / password reset / Google sign-in.
+- No email verification / Google sign-in. Account deletion needs a recently entered password and removes data before the sign-in; a network failure midway leaves the account in place so it can be retried.
 
 **UX / quality**
 - ~~Native `alert()`~~ replaced with toasts (`src/lib/toast.js`).
 - The Login screen lacks some dark-mode styling; the notification banner and push prompt still use their older look.
-- No screen can delete categories or income sources until settings (step 8); `deleteCategory` / `deleteIncomeSource` exist in the hooks.
+- Entries created before the built-ins were stored keep ids like `default-0`; the Activity category filter matches by id, so it will not match those older entries after the list is stored (Insights groups by name and is unaffected).
 - Single ~1.15 MB JS bundle; `oneSignal.js` is both statically and dynamically imported; add route-level `lazy()` splitting.
 - No tests, no CI lint step, README is the Vite template.
 - Currency/locale hard-coded to INR / en-IN.
@@ -368,6 +373,12 @@ Newest first. Add an entry for every meaningful change.
 
 ### 2026-12-10: Insights moved into Activity
 - Insights is no longer a separate page: Activity has a **List | Insights** switch and both views share the period control. `/insights` redirects to `/activity?view=charts`. The bottom bar highlights Activity for it (Home no longer does). `pages/Insights.jsx` became `components/activity/InsightsView.jsx` (body only).
+
+### 2026-12-10: Phase 1 step 8a, Settings
+- New `/settings` page, `components/settings/ManageList.jsx`, `lib/accountData.js`; `AccountMenu` links to Settings.
+- Home hero is tappable (opens Insights); the bottom Insights link was removed.
+- Category and source deletion no longer cascade-deletes entries in demo mode; built-in lists are stored on first change.
+- Insights groups categories by name.
 
 ### 2026-12-10: Phase 1 step 7, Insights
 - New Insights screen (`InsightsView` + `lib/insights.js`, see §7.12; first built as its own page, then moved into Activity): spent / money in / left over with a comparison to the previous period, category donut, bars by day / week / month, highlights and money in by source. Works for Week, Month, Year and Custom ranges.
