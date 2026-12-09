@@ -5,7 +5,7 @@ import { ThemeToggle } from '../ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
 
 // Avatar button with a small menu: theme, export, trash, log out.
-export const AccountMenu = ({ onExport }) => {
+export const AccountMenu = ({ onExport, exportLabel = 'Export expenses (CSV)' }) => {
   const { currentUser, logout } = useAuth();
   const [open, setOpen] = useState(false);
 
@@ -44,7 +44,7 @@ export const AccountMenu = ({ onExport }) => {
             </div>
             {onExport && (
               <button type="button" role="menuitem" onClick={() => { setOpen(false); onExport(); }} className={row}>
-                <Download size={18} className="text-muted" />Export expenses (CSV)
+                <Download size={18} className="text-muted" />{exportLabel}
               </button>
             )}
             <Link to="/trash" role="menuitem" onClick={() => setOpen(false)} className={row}>

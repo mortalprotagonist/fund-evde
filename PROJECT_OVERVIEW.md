@@ -83,25 +83,25 @@ There is **no backend server, no API routes and no environment variables**; all 
     ├── lib/exportCsv.js        # exportExpenseCSV / exportDebtCSV
     ├── lib/quickAdd.js         # Pure helpers: local dates, usage sorting, recentRepeats, amount cleaning
     ├── lib/homeStats.js        # Pure: homeStats (spent/left/over, streak, week bars, upcoming), recentEntries, greeting
+    ├── lib/people.js           # Pure: netSummary, personStatus, visiblePeople, timeline (running balance), settle helpers
     ├── lib/trash.js            # Pure: soft-delete helpers (30-day Trash: isTrashed, trashDaysLeft, isExpired, trashEntries)
     ├── lib/activity.js         # Pure: periodWindow, toEntries, filterEntries, groupByDay, summarize, filterOptions
     ├── components/shell/       # AppShell (layout), BottomNav, QuickAdd (add AND edit sheet), LimitSheet, AccountMenu, AppHeader
     ├── components/activity/    # PeriodBar, FiltersSheet, EntryRow (swipe actions)
+    ├── components/people/      # SettleSheet (full or partial repayment)
     ├── pages/
     │   ├── Login.jsx           # Sign in / sign up toggle
     │   ├── Home.jsx            # New Home: hero (3 states), Log it again, Coming up, Recent
     │   ├── Activity.jsx        # Period control, filters, day groups, paging, edit, swipe, undo
     │   ├── Insights.jsx        # TEMPORARY: the old ExpenseView (charts, weekly/yearly budgets, categories) until step 7
-    │   ├── People.jsx          # Debt summary and people list
+    │   ├── People.jsx          # Net position, filter chips, search, people list
     │   ├── Trash.jsx           # Deleted entries: Restore, Delete forever (two taps), Empty trash
     │   ├── ComingSoon.jsx      # Placeholder for the Plan tab
-    │   └── PersonDetail.jsx    # One person's balance + history + settle/delete
+    │   └── PersonDetail.jsx    # One person: balance, Add / Settle up / Remind, timeline with running balance, delete
     └── components/
         ├── ExpenseTracker/
         │   └── ExpenseView.jsx # Main expense UI (period nav, charts, history, budget)
-        ├── TransactionForm.jsx # Lend/borrow modal, still used on PersonDetail
-        ├── SettleModal.jsx     # Record a repayment
-        ├── PersonRow.jsx, HistoryItem.jsx, StatCard.jsx, ThemeToggle.jsx
+        ├── ThemeToggle.jsx
         ├── NotificationBanner.jsx, NotificationPrompt.jsx
         └── Toaster.jsx         # Renders toasts (mounted once in App.jsx)
 ```
@@ -170,6 +170,7 @@ Dates are stored as **ISO-8601 strings** (not Firestore `Timestamp`s); amounts a
 | `userId` | string | |
 | `personId` | string | → `people/{id}` |
 | `type` | `"lend"` \| `"owe"` | `lend` = +amount to balance, `owe` = −amount |
+| `isSettlement` | boolean (optional) | `true` on repayments recorded with Settle up. Older repayments are recognised by their note ("repayment") |
 | `amount` | number | always positive |
 | `note` | string | repayments use "Received Repayment" / "Paid Repayment" |
 | `date` | ISO string | |
@@ -222,10 +223,10 @@ Auth user (uid) ──< people ──< transactions
 `ExpenseView` holds `periodType` (weekly/monthly/yearly) and `periodOffset` (0 = current, −1 = previous…). `getPeriodWindow()` computes `{start,end,label}` (weeks are Mon→Sun). Expenses and incomes inside the window are summed; savings = income − expenses; savings rate = net / income; category percentages are relative to the budget if set, else to the total.
 
 ### 7.5 Debt flow
-1. **+** → **Lend / Owe** tab in `QuickAdd` (I lent / I owe, person chip or new, amount, date, note). `PersonDetail` still uses `TransactionForm`.
+1. **+** → **Lend / Owe** tab in `QuickAdd` (I lent / I owe, person chip or new, amount, date, note). `PersonDetail`'s Add button opens the same sheet with that person pre-selected (`openAdd({kind:'debt', personId})`).
 2. `AppShell.handleAddDebt`: create person if new → `recordTransaction` (atomic transaction + balance update).
-3. The People tab (`People.jsx`) shows net balance, total lent, total owed, and a `PersonRow` list → tap → `/person/:id`.
-4. `PersonDetail`: balance, history (`HistoryItem`), **Settle** (`SettleModal` creates an opposite-sign "repayment" transaction), WhatsApp reminder button, delete transaction / delete person (confirmation modals).
+3. The People tab (`People.jsx`, §7.11) lists everyone → tap → `/person/:id`.
+4. `PersonDetail`: balance, **Add**, **Settle up** (`SettleSheet`, full or partial, never more than what is open), **Remind** (WhatsApp, only when they owe you), a day-grouped history showing the balance after each entry, delete entry (6-second Undo) and delete person (confirmation; permanent).
 
 ### 7.6 Notifications
 - **In-app** (`useNotifications`, pure & memoised): daily reminder after 19:00 if nothing logged today; budget ≥ 80 % (warning) / ≥ 100 % (danger); logging streak ≥ 3 days. Randomised messages. `NotificationBanner` lets the user dismiss each one per day (`localStorage`).
@@ -246,6 +247,9 @@ The download button in the header exports **expenses** (grouped by year) on Home
 
 ### 7.10 Trash (step 5)
 Deleting an expense or money-in entry only sets `deletedAt` (ISO timestamp) on the document (`deleteExpense` / `deleteIncome`). `useExpenses` / `useIncomes` return `expenses` / `incomes` without trashed documents, so Home, Activity, Insights, "Log it again" and CSV export never see them, plus a `trashed` list. The Trash page (`/trash`, opened from the account menu) lists them with days left; **Restore** removes the field (`restoreExpense(id)` uses `deleteField()`), **Delete forever** (second tap to confirm) and **Empty trash** call `purgeExpense` / `purgeIncome` (hard delete). Entries older than 30 days are hard-deleted by the hooks whenever the snapshot loads (`purgeExpired`; client side, no server job). Lend/borrow transactions are not covered by Trash. Documents only gain a field, so the Firestore rules are unaffected.
+
+### 7.11 People (step 6)
+`People.jsx` shows the **net position** (everyone's balances added up: "Overall, people owe you ₹X" / "you owe ₹X" / "Everything is settled") with "They owe you" and "You owe" totals underneath, filter chips (All / Owe you / You owe / Settled, each with a count), a name search once there are 6 or more people, and the list sorted by biggest open balance with settled people last and dimmed. Each row shows the status and when the last entry was made. Balances within half a paisa of zero count as settled (`lib/people.js`, `roundMoney`). Debt entries still hard-delete (the 30-day Trash covers expenses and money in only).
 
 ---
 
@@ -352,6 +356,13 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 ## 13. Changelog
 
 Newest first. Add an entry for every meaningful change.
+
+### 2026-12-10: Phase 1 step 6, People tab
+- `People.jsx` and `PersonDetail.jsx` rewritten with the new design tokens (dark mode works): net position, filters, search, sorted list, last-entry hints; person page with Add / Settle up / Remind and a day-grouped history with the running balance after each entry. See §7.11.
+- New `SettleSheet` replaces `SettleModal` (full or partial repayments; blocks amounts above the open balance). Repayments get `isSettlement: true`.
+- The Add button on a person opens the main `QuickAdd` sheet on Lend / Owe with that person selected (`preset.kind`, `preset.personId`, `preset.debtType`). `TransactionForm`, `SettleModal`, `PersonRow`, `HistoryItem`, `StatCard` deleted.
+- Deleting an entry on the person page now has an Undo toast instead of a confirmation dialog. The WhatsApp reminder only shows when they owe you (the old "reminder to myself" text is gone).
+- `AccountMenu` takes an `exportLabel`; on People it exports lend/borrow entries.
 
 ### 2026-12-10: Phase 1 step 5, Trash (soft delete)
 - Deleting an expense or money-in entry sets `deletedAt` instead of removing the document; hooks hide trashed entries and expose `trashed`, `purgeExpense`/`purgeIncome`, and `restoreExpense(id)`/`restoreIncome(id)` (now `deleteField()` based).

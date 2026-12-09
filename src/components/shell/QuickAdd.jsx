@@ -46,12 +46,12 @@ const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, 
   const { incomeSources, addIncomeSource } = useIncomeSources();
 
   const editDate = editing ? localDateStr(new Date(editing.date)) : null;
-  const [kind, setKind] = useState(editing ? editing.kind : 'expense');
+  const [kind, setKind] = useState(editing ? editing.kind : (preset?.kind ?? 'expense'));
   const [amount, setAmount] = useState(editing ? String(editing.amount) : preset?.amount != null ? String(preset.amount) : '');
   const [categoryId, setCategoryId] = useState(editing?.kind === 'expense' ? editing.refId : (preset?.categoryId ?? null));   // null = not touched, use the most used
   const [sourceId, setSourceId] = useState(editing?.kind === 'income' ? editing.refId : null);
-  const [personId, setPersonId] = useState(null);
-  const [debtType, setDebtType] = useState('lend');
+  const [personId, setPersonId] = useState(preset?.personId ?? null);
+  const [debtType, setDebtType] = useState(preset?.debtType ?? 'lend');
   const [adding, setAdding] = useState(false);          // typing a new category / source / person
   const [newName, setNewName] = useState('');
   const [dateMode, setDateMode] = useState(() => {

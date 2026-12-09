@@ -103,7 +103,7 @@ export const useTransactions = (personId) => {
 
   // Writes the transaction AND updates the person's balance in one atomic batch,
   // using increment() so two devices (or a double tap) cannot corrupt the balance.
-  const recordTransaction = async ({ personId: pid, type, amount, note, date }) => {
+  const recordTransaction = async ({ personId: pid, type, amount, note, date, isSettlement }) => {
     if (!currentUser) throw new Error('Not logged in');
     const batch = writeBatch(db);
     const txRef = doc(collection(db, 'transactions'));
@@ -113,6 +113,7 @@ export const useTransactions = (personId) => {
       amount,
       note: note || '',
       date: date || new Date().toISOString(),
+      ...(isSettlement ? { isSettlement: true } : {}),
       userId: currentUser.uid,
     });
     batch.update(doc(db, 'people', pid), { totalBalance: increment(signedAmount(type, amount)) });
