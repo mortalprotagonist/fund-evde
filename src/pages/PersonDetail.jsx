@@ -24,7 +24,7 @@ export const PersonDetail = () => {
   const navigate = useNavigate();
   const { openAdd } = useOutletContext();
   const { people, loading: peopleLoading, deletePerson } = usePeople();
-  const { transactions, loading, recordTransaction, removeTransaction } = useTransactions(id);
+  const { transactions, loading, recordTransaction, removeTransaction, restoreTransaction } = useTransactions(id);
   const [settleOpen, setSettleOpen] = useState(false);
   const [confirmPerson, setConfirmPerson] = useState(false);
 
@@ -58,11 +58,9 @@ export const PersonDetail = () => {
 
   const remove = (tx) => {
     Promise.resolve(removeTransaction(tx)).catch(fail('delete that'));
-    toast.info(`Deleted ${formatInr(tx.amount)}`, 6000, {
+    toast.info(`Moved ${formatInr(tx.amount)} to Trash`, 6000, {
       label: 'Undo',
-      onClick: () => Promise.resolve(recordTransaction({
-        personId: tx.personId, type: tx.type, amount: tx.amount, note: tx.note, date: tx.date, isSettlement: tx.isSettlement,
-      })).catch(fail('undo')),
+      onClick: () => Promise.resolve(restoreTransaction(tx)).catch(fail('undo')),
     });
   };
 
@@ -136,7 +134,7 @@ export const PersonDetail = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-5 backdrop-blur-sm" onClick={() => setConfirmPerson(false)}>
           <div role="dialog" aria-modal="true" aria-label="Delete person" onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-3xl bg-surface p-6 text-ink shadow-2xl">
             <h2 className="text-lg font-bold">Delete {person.name}?</h2>
-            <p className="mt-2 text-sm text-muted">This permanently erases {person.name} and all {transactions.length} {transactions.length === 1 ? 'entry' : 'entries'} with them. It cannot be undone.</p>
+            <p className="mt-2 text-sm text-muted">This permanently erases {person.name} and every entry with them, including ones in Trash. It cannot be undone.</p>
             <div className="mt-5 flex gap-3">
               <button type="button" onClick={() => setConfirmPerson(false)} className="h-12 flex-1 rounded-2xl bg-app text-sm font-bold text-ink">Cancel</button>
               <button type="button" onClick={removePerson} className="h-12 flex-1 rounded-2xl bg-money-out text-sm font-bold text-white">Delete</button>

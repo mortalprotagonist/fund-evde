@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { db } from '../firebase/config';
 import {
   collection, onSnapshot, addDoc, doc, query, where,
-  deleteDoc, getDocs, writeBatch, increment,
+  deleteDoc, getDocs, writeBatch, increment, deleteField,
 } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { toast } from '../lib/toast';
+import { isTrashed, isExpired } from '../lib/trash';
 
 // Effect of a debt transaction on a person's balance:
 // "lend" = they owe you more (+), "owe" = you owe them more (-).
@@ -72,7 +73,9 @@ export const usePeople = () => {
 
 export const useTransactions = (personId) => {
   const { currentUser } = useAuth();
-  const [transactions, setTransactions] = useState([]);
+  const [all, setTransactions] = useState([]);
+  const transactions = useMemo(() => all.filter((t) => !isTrashed(t)), [all]);
+  const trashed = useMemo(() => all.filter(isTrashed), [all]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -90,6 +93,10 @@ export const useTransactions = (personId) => {
         const docsData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         docsData.sort((a, b) => new Date(b.date) - new Date(a.date));
         setTransactions(docsData);
+        // Entries that sat in Trash for 30 days go for good. Their balance effect was already reversed.
+        docsData.filter((t) => isExpired(t.deletedAt)).forEach((t) => {
+          Promise.resolve(deleteDoc(doc(db, 'transactions', t.id))).catch(() => {});
+        });
         setLoading(false);
       },
       (err) => {
@@ -121,14 +128,29 @@ export const useTransactions = (personId) => {
     return txRef.id;
   };
 
-  // Deletes a transaction and reverses its effect on the balance, atomically.
+  // Moves a transaction to Trash and reverses its effect on the balance, atomically.
   const removeTransaction = async (tx) => {
     if (!currentUser) throw new Error('Not logged in');
     const batch = writeBatch(db);
-    batch.delete(doc(db, 'transactions', tx.id));
+    batch.update(doc(db, 'transactions', tx.id), { deletedAt: new Date().toISOString() });
     batch.update(doc(db, 'people', tx.personId), { totalBalance: increment(-signedAmount(tx.type, tx.amount)) });
     await batch.commit();
   };
 
-  return { transactions, loading, recordTransaction, removeTransaction };
+  // Brings a trashed transaction back and applies its effect to the balance again, atomically.
+  const restoreTransaction = async (tx) => {
+    if (!currentUser) throw new Error('Not logged in');
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'transactions', tx.id), { deletedAt: deleteField() });
+    batch.update(doc(db, 'people', tx.personId), { totalBalance: increment(signedAmount(tx.type, tx.amount)) });
+    await batch.commit();
+  };
+
+  // Deletes a trashed transaction for good. The balance was already adjusted when it went to Trash.
+  const purgeTransaction = async (tx) => {
+    if (!currentUser) throw new Error('Not logged in');
+    await deleteDoc(doc(db, 'transactions', tx.id));
+  };
+
+  return { transactions, trashed, loading, recordTransaction, removeTransaction, restoreTransaction, purgeTransaction };
 };

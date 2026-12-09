@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import { useExpenses, useIncomes } from '../hooks/useExpenses';
+import { usePeople, useTransactions } from '../hooks/useFirestore';
 import { trashEntries, trashDaysLeft, deletedLabel, TRASH_DAYS } from '../lib/trash';
 import { formatInr } from '../lib/quickAdd';
 import { toast } from '../lib/toast';
@@ -10,18 +11,21 @@ import { toast } from '../lib/toast';
 export const Trash = () => {
   const { trashed: tExp, restoreExpense, purgeExpense } = useExpenses();
   const { trashed: tInc, restoreIncome, purgeIncome } = useIncomes();
+  const { people } = usePeople();
+  const { trashed: tDebt, restoreTransaction, purgeTransaction } = useTransactions();
   const [armed, setArmed] = useState(null); // id (or 'all') waiting for a second tap
 
-  const items = useMemo(() => trashEntries(tExp, tInc), [tExp, tInc]);
+  const items = useMemo(() => trashEntries(tExp, tInc, tDebt, people), [tExp, tInc, tDebt, people]);
   const fail = () => toast.error('Could not do that. Check your connection and try again.');
 
   const restore = (it) => {
-    Promise.resolve(it.kind === 'expense' ? restoreExpense(it.id) : restoreIncome(it.id)).catch(fail);
-    toast.success(`Restored ${formatInr(it.amount)} to ${it.sub}`);
+    const done = it.kind === 'expense' ? restoreExpense(it.id) : it.kind === 'income' ? restoreIncome(it.id) : restoreTransaction(it.raw);
+    Promise.resolve(done).catch(fail);
+    toast.success(it.kind === 'debt' ? `Restored ${formatInr(it.amount)} with ${it.sub}` : `Restored ${formatInr(it.amount)} to ${it.sub}`);
   };
 
   const purge = (it) =>
-    Promise.resolve(it.kind === 'expense' ? purgeExpense(it.id) : purgeIncome(it.id));
+    Promise.resolve(it.kind === 'expense' ? purgeExpense(it.id) : it.kind === 'income' ? purgeIncome(it.id) : purgeTransaction(it.raw));
 
   const confirmOne = (it) => {
     if (armed !== it.id) { setArmed(it.id); return; }
@@ -47,7 +51,7 @@ export const Trash = () => {
         )}
       </header>
 
-      <p className="text-sm text-muted">Deleted entries stay here for {TRASH_DAYS} days, then they are removed for good.</p>
+      <p className="text-sm text-muted">Deleted expenses, money in and lend/borrow entries stay here for {TRASH_DAYS} days, then they are removed for good.</p>
 
       {items.length === 0 ? (
         <div className="mt-10 flex flex-col items-center text-center">

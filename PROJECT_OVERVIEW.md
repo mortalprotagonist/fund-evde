@@ -174,6 +174,7 @@ Dates are stored as **ISO-8601 strings** (not Firestore `Timestamp`s); amounts a
 | `amount` | number | always positive |
 | `note` | string | repayments use "Received Repayment" / "Paid Repayment" |
 | `date` | ISO string | |
+| `deletedAt` | ISO string (optional) | present means the entry is in Trash; its effect on `people.totalBalance` has already been reversed |
 
 ### Expense tracker
 
@@ -197,7 +198,7 @@ Auth user (uid) ──< people ──< transactions
 
 ### Integrity rules implemented in code (not by the database)
 - Adding a lend/borrow transaction → `recordTransaction()`: one atomic `writeBatch` that creates the transaction **and** applies `increment(±amount)` to `people.totalBalance`.
-- Deleting a transaction → `removeTransaction(tx)`: one atomic batch that deletes it and applies the reverse `increment`.
+- Deleting a transaction → `removeTransaction(tx)`: one atomic batch that sets `deletedAt` (Trash) and applies the reverse `increment`. `restoreTransaction(tx)` removes `deletedAt` and applies the effect again in one batch. `purgeTransaction(tx)` deletes the document only (balance was already adjusted).
 - Deleting a person → `deletePerson(id)`: deletes that person's `transactions` (filtered by `userId` + `personId`, in batches of 400), then the person. A failure midway leaves the person in place so it can be retried.
 - Deleting a category → delete category only; its expenses remain (they keep the copied name/colour).
 
@@ -226,7 +227,7 @@ Auth user (uid) ──< people ──< transactions
 1. **+** → **Lend / Owe** tab in `QuickAdd` (I lent / I owe, person chip or new, amount, date, note). `PersonDetail`'s Add button opens the same sheet with that person pre-selected (`openAdd({kind:'debt', personId})`).
 2. `AppShell.handleAddDebt`: create person if new → `recordTransaction` (atomic transaction + balance update).
 3. The People tab (`People.jsx`, §7.11) lists everyone → tap → `/person/:id`.
-4. `PersonDetail`: balance, **Add**, **Settle up** (`SettleSheet`, full or partial, never more than what is open), **Remind** (WhatsApp, only when they owe you), a day-grouped history showing the balance after each entry, delete entry (6-second Undo) and delete person (confirmation; permanent).
+4. `PersonDetail`: balance, **Add**, **Settle up** (`SettleSheet`, full or partial, never more than what is open), **Remind** (WhatsApp, only when they owe you), a day-grouped history showing the balance after each entry, delete entry (moves to Trash, 6-second Undo) and delete person (confirmation; permanent, includes entries in Trash).
 
 ### 7.6 Notifications
 - **In-app** (`useNotifications`, pure & memoised): daily reminder after 19:00 if nothing logged today; budget ≥ 80 % (warning) / ≥ 100 % (danger); logging streak ≥ 3 days. Randomised messages. `NotificationBanner` lets the user dismiss each one per day (`localStorage`).
@@ -246,10 +247,10 @@ The download button in the header exports **expenses** (grouped by year) on Home
 `Activity.jsx` merges expenses and money in (`toEntries`) and shows one period at a time: Week (Mon–Sun), Month, Year or a Custom from/to range, with previous/next arrows. `FiltersSheet` filters by type, category or source, payment method, amount range and sort order (active filters show as removable chips; the sheet's button shows the live match count). Entries are grouped by day with a daily total (or one flat list when sorted by amount). Only 30 rows show at first; "Show 30 more" reveals more, and paging resets when the period or filters change. Tap a row to edit it (same `QuickAdd` sheet in edit mode, with a delete button); swipe a row left for Edit / Delete. **Delete moves the entry to Trash** (see §7.10) and shows a 6-second Undo toast that restores it. Debt (lend/borrow) transactions are not shown here; they live under People.
 
 ### 7.10 Trash (step 5)
-Deleting an expense or money-in entry only sets `deletedAt` (ISO timestamp) on the document (`deleteExpense` / `deleteIncome`). `useExpenses` / `useIncomes` return `expenses` / `incomes` without trashed documents, so Home, Activity, Insights, "Log it again" and CSV export never see them, plus a `trashed` list. The Trash page (`/trash`, opened from the account menu) lists them with days left; **Restore** removes the field (`restoreExpense(id)` uses `deleteField()`), **Delete forever** (second tap to confirm) and **Empty trash** call `purgeExpense` / `purgeIncome` (hard delete). Entries older than 30 days are hard-deleted by the hooks whenever the snapshot loads (`purgeExpired`; client side, no server job). Lend/borrow transactions are not covered by Trash. Documents only gain a field, so the Firestore rules are unaffected.
+Deleting an expense or money-in entry only sets `deletedAt` (ISO timestamp) on the document (`deleteExpense` / `deleteIncome`). `useExpenses` / `useIncomes` return `expenses` / `incomes` without trashed documents, so Home, Activity, Insights, "Log it again" and CSV export never see them, plus a `trashed` list. The Trash page (`/trash`, opened from the account menu) lists them with days left; **Restore** removes the field (`restoreExpense(id)` uses `deleteField()`), **Delete forever** (second tap to confirm) and **Empty trash** call `purgeExpense` / `purgeIncome` (hard delete). Entries older than 30 days are hard-deleted by the hooks whenever the snapshot loads (`purgeExpired`; client side, no server job). Lend/borrow entries are covered too: `useTransactions` returns `transactions` (without trashed) plus `trashed`, and the Trash page shows them as "You lent Asha" etc. Restoring one re-applies its balance effect. Documents only gain a field, so the Firestore rules are unaffected.
 
 ### 7.11 People (step 6)
-`People.jsx` shows the **net position** (everyone's balances added up: "Overall, people owe you ₹X" / "you owe ₹X" / "Everything is settled") with "They owe you" and "You owe" totals underneath, filter chips (All / Owe you / You owe / Settled, each with a count), a name search once there are 6 or more people, and the list sorted by biggest open balance with settled people last and dimmed. Each row shows the status and when the last entry was made. Balances within half a paisa of zero count as settled (`lib/people.js`, `roundMoney`). Debt entries still hard-delete (the 30-day Trash covers expenses and money in only).
+`People.jsx` shows the **net position** (everyone's balances added up: "Overall, people owe you ₹X" / "you owe ₹X" / "Everything is settled") with "They owe you" and "You owe" totals underneath, filter chips (All / Owe you / You owe / Settled, each with a count), a name search once there are 6 or more people, and the list sorted by biggest open balance with settled people last and dimmed. Each row shows the status and when the last entry was made. Balances within half a paisa of zero count as settled (`lib/people.js`, `roundMoney`). Deleted entries go to the shared Trash (§7.10).
 
 ---
 
@@ -336,7 +337,7 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 - Category deletion still leaves expenses pointing at a removed category (they keep the copied name and colour).
 - Money is stored as floating-point numbers; consider integer paise.
 - Dates are ISO strings in the user's local timezone context; consider Firestore `Timestamp` and an indexed `date` field with `orderBy`/range queries (needed once data grows, since all documents are currently downloaded).
-- Expenses and income can be edited in place from Activity (`updateExpense` / `updateIncome`). Delete moves an entry to a 30-day Trash (step 5); lend/borrow transactions still hard-delete.
+- Expenses and income can be edited in place from Activity (`updateExpense` / `updateIncome`). Delete moves an entry (expense, money in, or lend/borrow) to a 30-day Trash (step 5/6).
 
 **Security**
 - `firestore.rules` is in the repo but **not yet deployed or emulator-tested**; deploy with the Firebase CLI and consider App Check (see [§8](#8-security-model)).
@@ -344,7 +345,7 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 
 **UX / quality**
 - ~~Native `alert()`~~ replaced with toasts (`src/lib/toast.js`).
-- `SettleModal` and some modals lack dark-mode styling; the Login screen is light-only.
+- The Login screen and the old charts screen (`ExpenseView`) lack some dark-mode styling.
 - Single 1.08 MB JS bundle; `oneSignal.js` is both statically and dynamically imported; add route-level `lazy()` splitting.
 - No tests, no CI lint step, README is the Vite template.
 - Currency/locale hard-coded to INR / en-IN.
@@ -357,11 +358,15 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 
 Newest first. Add an entry for every meaningful change.
 
+### 2026-12-10: Trash covers lend/borrow entries
+- Deleting an entry on a person's page now moves it to Trash instead of erasing it (`removeTransaction` sets `deletedAt` and reverses the balance in one batch; `restoreTransaction` re-applies it; `purgeTransaction` removes it for good). Entries older than 30 days are removed on load.
+- The Trash page lists these as "You lent Asha" / "Asha paid you back" and restores or deletes them like the others. People totals, last-entry hints and the debt CSV ignore trashed entries.
+
 ### 2026-12-10: Phase 1 step 6, People tab
 - `People.jsx` and `PersonDetail.jsx` rewritten with the new design tokens (dark mode works): net position, filters, search, sorted list, last-entry hints; person page with Add / Settle up / Remind and a day-grouped history with the running balance after each entry. See §7.11.
 - New `SettleSheet` replaces `SettleModal` (full or partial repayments; blocks amounts above the open balance). Repayments get `isSettlement: true`.
 - The Add button on a person opens the main `QuickAdd` sheet on Lend / Owe with that person selected (`preset.kind`, `preset.personId`, `preset.debtType`). `TransactionForm`, `SettleModal`, `PersonRow`, `HistoryItem`, `StatCard` deleted.
-- Deleting an entry on the person page now has an Undo toast instead of a confirmation dialog. The WhatsApp reminder only shows when they owe you (the old "reminder to myself" text is gone).
+- Deleting an entry on the person page has an Undo toast instead of a confirmation dialog. The WhatsApp reminder only shows when they owe you (the old "reminder to myself" text is gone).
 - `AccountMenu` takes an `exportLabel`; on People it exports lend/borrow entries.
 
 ### 2026-12-10: Phase 1 step 5, Trash (soft delete)

@@ -13,8 +13,9 @@ export const trashDaysLeft = (deletedAt, now = new Date()) => {
 export const isExpired = (deletedAt, now = new Date()) =>
   Boolean(deletedAt) && new Date(deletedAt).getTime() + TRASH_DAYS * DAY_MS <= now.getTime();
 
-// Expenses and money-in entries in one list, most recently deleted first.
-export const trashEntries = (expenses, incomes) => [
+// Expenses, money-in entries and lend/borrow entries in one list, most recently deleted first.
+// `people` is only needed to name the person on lend/borrow rows.
+export const trashEntries = (expenses, incomes, debts = [], people = []) => [
   ...expenses.map((e) => ({
     id: e.id, kind: 'expense', amount: e.amount, date: e.date, deletedAt: e.deletedAt,
     title: e.note || e.categoryName || 'Expense', sub: e.categoryName || 'Expense', colorHex: e.colorHex,
@@ -23,6 +24,14 @@ export const trashEntries = (expenses, incomes) => [
     id: i.id, kind: 'income', amount: i.amount, date: i.date, deletedAt: i.deletedAt,
     title: i.note || i.sourceName || 'Money in', sub: i.sourceName || 'Money in', colorHex: i.colorHex,
   })),
+  ...debts.map((t) => {
+    const who = people.find((p) => p.id === t.personId)?.name || 'Someone';
+    const repayment = Boolean(t.isSettlement) || /repayment|settle/i.test(t.note || '');
+    const title = repayment
+      ? (t.type === 'owe' ? `${who} paid you back` : `You paid ${who} back`)
+      : (t.type === 'lend' ? `You lent ${who}` : `You borrowed from ${who}`);
+    return { id: t.id, kind: 'debt', amount: t.amount, date: t.date, deletedAt: t.deletedAt, title, sub: who, colorHex: null, raw: t };
+  }),
 ].sort((a, b) => new Date(b.deletedAt) - new Date(a.deletedAt));
 
 export const deletedLabel = (deletedAt, now = new Date()) => {
