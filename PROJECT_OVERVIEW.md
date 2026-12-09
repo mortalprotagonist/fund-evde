@@ -16,7 +16,7 @@
 
 ## 1. What the app does
 
-Two tools in one app, switched by a segmented control on the Dashboard:
+Two tools in one app, now reached from the bottom tabs (Home = expenses, People = debts):
 
 1. **Expense tracker** – log expenses and income ("credits"), organise by category/source, set weekly/monthly/yearly budgets, see period totals, category breakdown (pie chart), savings rate, history, and export CSV.
 2. **Debt tracker** – track money lent to / borrowed from people ("who owes whom"). Each person has a running balance, a transaction history, and a "settle up" flow.
@@ -80,9 +80,13 @@ There is **no backend server, no API routes and no environment variables**; all 
     │   └── useNotifications.js # derives in-app notification messages (pure/memoised)
     ├── lib/oneSignal.js        # OneSignal init / permission / subscribe helpers
     ├── lib/toast.js            # Event-based toast API: toast.info/success/error(...)
+    ├── lib/exportCsv.js        # exportExpenseCSV / exportDebtCSV
+    ├── components/shell/       # AppShell (layout, add flow), BottomNav, AddSheet, AppHeader
     ├── pages/
     │   ├── Login.jsx           # Sign in / sign up toggle
-    │   ├── Dashboard.jsx       # Header, tab switch, debt list, FAB, CSV export
+    │   ├── Home.jsx            # Header + existing ExpenseView (replaced by new Home in step 3)
+    │   ├── People.jsx          # Debt summary and people list
+    │   ├── ComingSoon.jsx      # Placeholder for Activity, Plan, Insights tabs
     │   └── PersonDetail.jsx    # One person's balance + history + settle/delete
     └── components/
         ├── ExpenseTracker/
@@ -197,13 +201,13 @@ Auth user (uid) ──< people ──< transactions
 ### 7.1 App start
 1. `main.jsx` → `App` → `AuthProvider` subscribes to auth.
 2. Spinner until auth resolves → router renders.
-3. Unauthenticated → `/login`. Authenticated → `/` (Dashboard).
+3. Unauthenticated → `/login`. Authenticated → `/` (Home inside `AppShell`).
 
 ### 7.2 Sign up / sign in
 `Login` form → `registerWithEmail` or `loginWithEmail` → on success `navigate('/')`. No Firestore write happens at sign-up.
 
 ### 7.3 Logging an expense (typical flow)
-1. Dashboard, **Expenses** tab → tap **+** FAB → **Add Expense**.
+1. Any tab → tap the centre **+** in the bottom bar → **Expense** (`AddSheet` opens `ExpenseForm`).
 2. `ExpenseForm` (amount, date, category or "new", note) → if "new", `addCategory` first (random colour).
 3. `onSubmit` → `addExpense` → `addDoc('expenses', {..., userId, date})`.
 4. `onSnapshot` fires → `useExpenses` state updates → `ExpenseView` re-aggregates (`useMemo`) → totals, pie chart, history, budget bar and notifications update instantly. If offline, the write is queued in Firestore's local cache and synced later.
@@ -212,9 +216,9 @@ Auth user (uid) ──< people ──< transactions
 `ExpenseView` holds `periodType` (weekly/monthly/yearly) and `periodOffset` (0 = current, −1 = previous…). `getPeriodWindow()` computes `{start,end,label}` (weeks are Mon→Sun). Expenses and incomes inside the window are summed; savings = income − expenses; savings rate = net / income; category percentages are relative to the budget if set, else to the total.
 
 ### 7.5 Debt flow
-1. Debt Tracker tab → **+** → `TransactionForm` (lend/borrow, person or new, amount, date, note).
-2. `Dashboard.handleAddTransaction`: create person if new → `recordTransaction` (atomic transaction + balance update).
-3. Dashboard shows net balance, total lent, total owed, and a `PersonRow` list → tap → `/person/:id`.
+1. **+** → **Lend or borrow** → `TransactionForm` (lend/borrow, person or new, amount, date, note).
+2. `AppShell.handleAddDebt`: create person if new → `recordTransaction` (atomic transaction + balance update).
+3. The People tab (`People.jsx`) shows net balance, total lent, total owed, and a `PersonRow` list → tap → `/person/:id`.
 4. `PersonDetail`: balance, history (`HistoryItem`), **Settle** (`SettleModal` creates an opposite-sign "repayment" transaction), WhatsApp reminder button, delete transaction / delete person (confirmation modals).
 
 ### 7.6 Notifications
@@ -222,7 +226,7 @@ Auth user (uid) ──< people ──< transactions
 - **Push** (`NotificationPrompt` → `lib/oneSignal.js`): user opts in → browser permission → OneSignal init (lazy) → `Notifications.requestPermission` + `PushSubscription.optIn`. Pushes themselves are sent from the OneSignal dashboard; nothing in this repo sends them.
 
 ### 7.7 CSV export
-Dashboard download button exports **expenses** (grouped by year) or **debt transactions** depending on the active tab. Generated client-side with `Blob`.
+The download button in the header exports **expenses** (grouped by year) on Home or **debt transactions** on People (`lib/exportCsv.js`). Generated client-side with `Blob`.
 
 ---
 
@@ -329,6 +333,12 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 
 Newest first. Add an entry for every meaningful change.
 
+### 2026-12-10: Phase 1 step 1, bottom-tab shell
+- New `AppShell` layout wraps all signed-in routes: bottom tabs Home, Activity, +, People, Plan, and a temporary add chooser (Expense / Money in / Lend or borrow) that opens the existing forms.
+- Routes: `/` Home (existing expense view), `/people` debts, `/person/:id` (People tab stays highlighted), `/activity`, `/plan`, `/insights` (placeholders).
+- `Dashboard.jsx` removed; its header, CSV export and debt list moved to `AppHeader`, `lib/exportCsv.js`, `Home.jsx`, `People.jsx`. No data or hook changes.
+- Not done yet: desktop sidebar, People tab hidden by usage mode (needs onboarding, step 8).
+
 ### 2026-12-10: Phase 0 foundation (no visible redesign yet)
 - **Debt writes are atomic:** `recordTransaction` / `removeTransaction` in `useFirestore.js` replace the `addTransaction` + `updatePersonBalance` pairs. `Dashboard.jsx` and `PersonDetail.jsx` updated. `usePeople` no longer exposes `updatePersonBalance`.
 - **`deletePerson`** now filters by `userId`, deletes in batches, and removes the person last.
@@ -339,7 +349,7 @@ Newest first. Add an entry for every meaningful change.
 - Removed the dead `isMock` branches from `useFirestore.js`.
 
 ### 2026-12-09: PWA fix, logo, documentation
-- **Logo/brand:** new "F + gold coin" mark (`public/logo.svg`), shown on Login and Dashboard header; `favicon.svg` replaced (was empty).
+- **Logo/brand:** new "F + gold coin" mark (`public/logo.svg`), shown on Login and the app header; `favicon.svg` replaced (was empty).
 - **PWA now installable:** added the missing `pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`, `apple-touch-icon.png`, `favicon-32x32.png` (previously referenced by the manifest but absent from `public/`).
 - **Manifest:** separated `any` and `maskable` icons, added `id`, `scope`, `categories`, corrected theme/background colours.
 - **Service worker:** `navigateFallback` for SPA/offline shell, `cleanupOutdatedCaches`, `skipWaiting`/`clientsClaim`, font runtime caching; removed ineffective Firestore runtime caching.
