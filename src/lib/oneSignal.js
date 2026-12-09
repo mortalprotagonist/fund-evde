@@ -11,6 +11,9 @@ export const initOneSignal = async () => {
   try {
     await OneSignal.init({
       appId: ONESIGNAL_APP_ID,
+      // Reuse the app's single Workbox service worker (it imports the OneSignal SDK)
+      // rather than registering a second worker on the same scope.
+      serviceWorkerPath: 'sw.js',
       allowLocalhostAsSecureOrigin: true,
       notifyButton: { enable: false },
       promptOptions: { slidedown: { enabled: false } },

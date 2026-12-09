@@ -1,0 +1,343 @@
+# Fund Evde: Project Overview
+
+> **Purpose of this file.** A single source of truth for humans and AI agents.
+> Read this first; you should not need to open every source file to understand the system.
+> **Keep it updated**: add an entry to [Changelog](#13-changelog) whenever behaviour, data model or infrastructure changes.
+
+| | |
+|---|---|
+| **App** | Fund Evde, a personal finance tracker (installable PWA) |
+| **Live** | https://fund-evde.vercel.app |
+| **Repo** | https://github.com/mortalprotagonist/fund-evde (branch `main`) |
+| **Owner** | mortalprotagonist |
+| **Last reviewed** | 2026-12-09 |
+
+---
+
+## 1. What the app does
+
+Two tools in one app, switched by a segmented control on the Dashboard:
+
+1. **Expense tracker** – log expenses and income ("credits"), organise by category/source, set weekly/monthly/yearly budgets, see period totals, category breakdown (pie chart), savings rate, history, and export CSV.
+2. **Debt tracker** – track money lent to / borrowed from people ("who owes whom"). Each person has a running balance, a transaction history, and a "settle up" flow.
+
+Extras: dark mode, in-app smart notifications (budget warnings, daily reminder, streaks), optional web push via OneSignal, CSV export, installable/offline-capable PWA.
+
+Currency is hard-coded to INR (₹) and the locale is `en-IN` for dates in CSV exports.
+
+---
+
+## 2. Tech stack
+
+| Layer | Choice | Notes |
+|---|---|---|
+| UI | React 19 (JSX, no TypeScript) | Function components + hooks only |
+| Build | Vite 8 | `npm run dev / build / preview / lint` |
+| Styling | Tailwind CSS 4 (`@tailwindcss/postcss`) + `lucide-react` icons | Dark mode via `dark` class on `<html>`; palette is indigo → violet |
+| Routing | `react-router-dom` 7 | `BrowserRouter` (needs SPA rewrite, see `vercel.json`) |
+| Charts | `recharts` 3 | One `PieChart` for category breakdown |
+| Auth | Firebase Authentication | Email + password only |
+| Database | Cloud Firestore | Client SDK direct from browser; no custom server |
+| Push | OneSignal Web SDK v16 (`react-onesignal`) | Optional, user-initiated |
+| PWA | `vite-plugin-pwa` (Workbox `generateSW`) | See [§9](#9-pwa--offline) |
+| Hosting | Vercel (auto-deploy from GitHub) | Analytics via `@vercel/analytics` |
+
+There is **no backend server, no API routes and no environment variables**; all config is committed (Firebase web config is public by design).
+
+---
+
+## 3. Repository layout
+
+```
+.
+├── index.html                  # HTML shell + PWA / iOS meta tags
+├── vite.config.js              # Vite + PWA manifest + Workbox config
+├── vercel.json                 # SPA rewrite + sw.js/manifest cache headers
+├── tailwind.config.js          # Tailwind (v4 mostly CSS-driven; see src/index.css)
+├── postcss.config.js
+├── eslint.config.js
+├── .npmrc                      # legacy-peer-deps=true
+├── start.bat                   # Windows helper to run dev server
+├── PROJECT_OVERVIEW.md         # ← this file
+├── public/
+│   ├── logo.svg, favicon.svg   # Brand mark (indigo→violet "F" + gold coin)
+│   ├── favicon-32x32.png
+│   ├── apple-touch-icon.png    # 180×180, full-bleed (iOS rounds it)
+│   ├── pwa-192x192.png         # "any" icon (rounded)
+│   ├── pwa-512x512.png         # "any" icon (rounded)
+│   ├── pwa-maskable-512x512.png# "maskable" icon (full-bleed, glyph in safe zone)
+│   └── OneSignalSDKWorker.js   # legacy worker file, kept so old subscribers don't 404
+└── src/
+    ├── main.jsx                # React root (StrictMode)
+    ├── App.jsx                 # Providers, routes, ProtectedRoute, <Analytics/>
+    ├── index.css               # Tailwind import, Inter font, dark variant
+    ├── firebase/config.js      # Firebase init; exports `auth`, `db` (persistent cache)
+    ├── context/AuthContext.jsx # Auth state + login/register/logout
+    ├── hooks/
+    │   ├── useFirestore.js     # usePeople, useTransactions  (debt tracker)
+    │   ├── useExpenses.js      # useExpenses, useIncomes, useCategories,
+    │   │                       #   useIncomeSources, useBudgets (expense tracker)
+    │   └── useNotifications.js # derives in-app notification messages (pure/memoised)
+    ├── lib/oneSignal.js        # OneSignal init / permission / subscribe helpers
+    ├── pages/
+    │   ├── Login.jsx           # Sign in / sign up toggle
+    │   ├── Dashboard.jsx       # Header, tab switch, debt list, FAB, CSV export
+    │   └── PersonDetail.jsx    # One person's balance + history + settle/delete
+    └── components/
+        ├── ExpenseTracker/
+        │   ├── ExpenseView.jsx # Main expense UI (period nav, charts, history, budget)
+        │   ├── ExpenseForm.jsx # Add-expense modal
+        │   └── IncomeForm.jsx  # Add-income ("credit") modal
+        ├── TransactionForm.jsx # Add lend/borrow transaction modal
+        ├── SettleModal.jsx     # Record a repayment
+        ├── PersonRow.jsx, HistoryItem.jsx, StatCard.jsx, ThemeToggle.jsx
+        └── NotificationBanner.jsx, NotificationPrompt.jsx
+```
+
+---
+
+## 4. Architecture
+
+```
+                 ┌────────────────────────── Browser / installed PWA ──────────────────────────┐
+                 │                                                                              │
+ Vercel CDN ───► │  React SPA ──► Hooks (useX) ──► Firebase JS SDK ──► IndexedDB cache (offline)│
+ (static files   │      ▲              │                 │                                      │
+  + SPA rewrite) │      │ context      │ onSnapshot      │ HTTPS / WebChannel                   │
+                 │  AuthContext        ▼                 ▼                                      │
+                 │                 React state     Firebase Auth + Cloud Firestore (fund-evde)  │
+                 │                                                                              │
+                 │  Service worker (/sw.js, Workbox)  ◄── imports OneSignal SDK worker ──► OneSignal
+                 └──────────────────────────────────────────────────────────────────────────────┘
+```
+
+Key architectural facts:
+
+- **Serverless, client-only.** The browser talks to Firebase directly. Authorisation therefore lives **entirely in Firestore Security Rules** (see [§8](#8-security-model)).
+- **Hooks are the data layer.** Components never import Firestore; they call hooks that return `{data, loading, addX, deleteX}`.
+- **Realtime.** Every collection hook subscribes with `onSnapshot`, so UI updates live (also across devices).
+- **Client-side querying and sorting.** Queries use `where('userId','==',uid)` only (to avoid composite indexes); sorting and period filtering are done in JS.
+- **Single service worker.** Workbox owns `/sw.js`; the OneSignal SDK is loaded *into* it with `importScripts`, and `src/lib/oneSignal.js` sets `serviceWorkerPath: 'sw.js'`. Do not register a second worker on the same scope.
+
+### State management
+No Redux/Zustand. State = React `useState` inside hooks + `AuthContext`. Page-level UI state (modals, active tab, period, selected category) is local `useState`. Light persistence in `localStorage` (see [§10](#10-local-storage-keys)).
+
+### Dead code to know about
+Every hook has an `isMock` branch (localStorage "database") used only if Firebase `projectId` is missing or `"YOUR_PROJECT_ID"`. Since `projectId` is set, **`isMock` is always false in production**. Safe to remove in a future cleanup.
+
+---
+
+## 5. Authentication & users
+
+- Provider: **Firebase Auth, email + password** (`signInWithEmailAndPassword`, `createUserWithEmailAndPassword`). No Google/phone sign-in, no email verification, no password reset UI.
+- `AuthContext` subscribes to `onAuthStateChanged`; while resolving it renders a full-screen spinner ("Starting Fund Evde...") so protected routes never flash.
+- `ProtectedRoute` (in `App.jsx`) redirects unauthenticated users to `/login`; unknown paths redirect to `/`.
+- **How a user is stored:** the user record exists only in Firebase Auth (uid, email). **There is no `users` collection.** A user's data is linked purely by a `userId` field (= Firebase `uid`) written on every document they create.
+- Avatar: `currentUser.photoURL` or a DiceBear placeholder (`api.dicebear.com`, an external request).
+- Login errors are mapped for `invalid-credential`, `email-already-in-use`, `weak-password`; others show the raw Firebase message.
+
+---
+
+## 6. Data model (Firestore)
+
+Project ID: `fund-evde`. All collections are **top-level** and every document carries `userId`.
+Dates are stored as **ISO-8601 strings** (not Firestore `Timestamp`s); amounts are JS numbers (floating point, INR).
+
+### Debt tracker
+
+**`people/{id}`**
+| field | type | notes |
+|---|---|---|
+| `userId` | string | owner uid |
+| `name` | string | |
+| `totalBalance` | number | **Denormalised running balance.** `> 0` = they owe you; `< 0` = you owe them |
+
+**`transactions/{id}`**
+| field | type | notes |
+|---|---|---|
+| `userId` | string | |
+| `personId` | string | → `people/{id}` |
+| `type` | `"lend"` \| `"owe"` | `lend` = +amount to balance, `owe` = −amount |
+| `amount` | number | always positive |
+| `note` | string | repayments use "Received Repayment" / "Paid Repayment" |
+| `date` | ISO string | |
+
+### Expense tracker
+
+**`expenses/{id}`**: `userId`, `amount`, `note`, `date`, `categoryId`, `categoryName`, `colorHex` (category name/colour are **copied onto the expense** at write time so history survives category edits).
+
+**`incomes/{id}`**: `userId`, `amount`, `note`, `date`, `sourceId`, `sourceName`, `colorHex` (same denormalisation pattern).
+
+**`categories/{id}`**: `userId`, `name`, `colorHex`.
+**`incomeSources/{id}`**: `userId`, `name`, `colorHex`.
+> Defaults are **virtual**: if a user has none, the UI shows built-ins with ids `default-N` (categories: Food, Travel, Rent, Entertainment, Side Hustle) and `isrc-default-N` (sources: Salary/Stipend, Freelance, Scholarship, Side Hustle, Pocket Money, Gift/Other). They are not in Firestore until the user adds a real one, and cannot be deleted.
+
+**`budgets/{id}`**: `userId`, `timeFrame` (`weekly`|`monthly`|`yearly`), `amount`. One doc per (user, timeFrame); `setBudget` updates the existing doc or creates one.
+
+### Relationships (no enforced foreign keys)
+```
+Auth user (uid) ──< people ──< transactions
+               ├──< expenses  >── categories  (by categoryId, + name/colour copy)
+               ├──< incomes   >── incomeSources
+               └──< budgets
+```
+
+### Integrity rules implemented in code (not by the database)
+- Adding a lend/borrow transaction → write transaction, then `updatePersonBalance(current ± amount)`.
+- Deleting a transaction → delete it, then reverse its effect on `totalBalance`.
+- Deleting a person → delete person, then query & delete its `transactions`.
+- Deleting a category → delete category only; its expenses remain (they keep the copied name/colour).
+
+---
+
+## 7. Data flow & user flows
+
+### 7.1 App start
+1. `main.jsx` → `App` → `AuthProvider` subscribes to auth.
+2. Spinner until auth resolves → router renders.
+3. Unauthenticated → `/login`. Authenticated → `/` (Dashboard).
+
+### 7.2 Sign up / sign in
+`Login` form → `registerWithEmail` or `loginWithEmail` → on success `navigate('/')`. No Firestore write happens at sign-up.
+
+### 7.3 Logging an expense (typical flow)
+1. Dashboard, **Expenses** tab → tap **+** FAB → **Add Expense**.
+2. `ExpenseForm` (amount, date, category or "new", note) → if "new", `addCategory` first (random colour).
+3. `onSubmit` → `addExpense` → `addDoc('expenses', {..., userId, date})`.
+4. `onSnapshot` fires → `useExpenses` state updates → `ExpenseView` re-aggregates (`useMemo`) → totals, pie chart, history, budget bar and notifications update instantly. If offline, the write is queued in Firestore's local cache and synced later.
+
+### 7.4 Viewing a period
+`ExpenseView` holds `periodType` (weekly/monthly/yearly) and `periodOffset` (0 = current, −1 = previous…). `getPeriodWindow()` computes `{start,end,label}` (weeks are Mon→Sun). Expenses and incomes inside the window are summed; savings = income − expenses; savings rate = net / income; category percentages are relative to the budget if set, else to the total.
+
+### 7.5 Debt flow
+1. Debt Tracker tab → **+** → `TransactionForm` (lend/borrow, person or new, amount, date, note).
+2. `Dashboard.handleAddTransaction`: create person if new → `addTransaction` → `updatePersonBalance`.
+3. Dashboard shows net balance, total lent, total owed, and a `PersonRow` list → tap → `/person/:id`.
+4. `PersonDetail`: balance, history (`HistoryItem`), **Settle** (`SettleModal` creates an opposite-sign "repayment" transaction), WhatsApp reminder button, delete transaction / delete person (confirmation modals).
+
+### 7.6 Notifications
+- **In-app** (`useNotifications`, pure & memoised): daily reminder after 19:00 if nothing logged today; budget ≥ 80 % (warning) / ≥ 100 % (danger); logging streak ≥ 3 days. Randomised messages. `NotificationBanner` lets the user dismiss each one per day (`localStorage`).
+- **Push** (`NotificationPrompt` → `lib/oneSignal.js`): user opts in → browser permission → OneSignal init (lazy) → `Notifications.requestPermission` + `PushSubscription.optIn`. Pushes themselves are sent from the OneSignal dashboard; nothing in this repo sends them.
+
+### 7.7 CSV export
+Dashboard download button exports **expenses** (grouped by year) or **debt transactions** depending on the active tab. Generated client-side with `Blob`.
+
+---
+
+## 8. Security model
+
+**Honest status:** the repository contains **no `firestore.rules` and no `firebase.json`**. Rules are managed in the Firebase console and **cannot be verified from the code**. *The first thing to do in any security review is open Firebase Console → Firestore → Rules and compare with the baseline below.*
+
+What the code relies on:
+- Every read query filters by `where('userId','==',uid)`; every write sets `userId` from `currentUser.uid`.
+- This is **client-side scoping only**. It protects nothing unless rules enforce it.
+- The Firebase `apiKey` in `src/firebase/config.js` is a public identifier, not a secret, and is fine to commit. Security must come from Rules (and optionally App Check).
+- OneSignal App ID is public by design. There is no REST API key in the repo (keep it that way).
+
+### Recommended baseline rules (proposed, not yet deployed)
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function owns()     { return signedIn() && resource.data.userId == request.auth.uid; }
+    function creates()  { return signedIn() && request.resource.data.userId == request.auth.uid; }
+
+    match /{col}/{id} {
+      allow read, delete: if owns();
+      allow create:       if creates();
+      allow update:       if owns() && request.resource.data.userId == resource.data.userId;
+    }
+    // restrict `col` to: people, transactions, expenses, incomes, categories, incomeSources, budgets
+  }
+}
+```
+Caveat found during review: `usePeople().deletePerson` queries `transactions` by `personId` **without** a `userId` filter. Under owner-only rules that query is rejected. Add `where('userId','==',uid)` to it before deploying strict rules.
+
+Other security notes: no email verification, no password reset, no rate limiting beyond Firebase defaults, no Firebase App Check.
+
+---
+
+## 9. PWA & offline
+
+- **Manifest** (generated from `vite.config.js`): name "Fund Evde", `display: standalone`, `scope`/`start_url` `/`, theme `#4f46e5`, icons 192 + 512 (`any`) and a **separate** 512 `maskable` icon.
+- **Installability requirements all met:** HTTPS (Vercel), manifest with 192/512 icons, registered service worker with fetch handling, `apple-touch-icon` + iOS meta tags for "Add to Home Screen".
+- **Service worker:** Workbox `generateSW`, `registerType: 'autoUpdate'`, `skipWaiting` + `clientsClaim`, `cleanupOutdatedCaches`, precache of build assets, `navigateFallback: /index.html` (offline app shell + deep links), runtime cache for Google Fonts (Inter). Registered automatically by an injected `/registerSW.js`.
+- **Offline data:** comes from Firestore's persistent IndexedDB cache (`persistentLocalCache` + multi-tab manager) in `src/firebase/config.js`. The service worker deliberately does **not** cache Firestore traffic (it uses WebChannel streams, which can't be cached).
+- **Push + SW:** the OneSignal worker script is pulled into `sw.js` via `workbox.importScripts`. `public/OneSignalSDKWorker.js` remains only for backwards compatibility.
+- **Updates:** a new deploy produces a new `sw.js`; `vercel.json` serves it with `max-age=0, must-revalidate` so clients pick it up on next launch.
+- **Testing locally:** the SW only works on a production build: `npm run build && npm run preview`, then Chrome DevTools → Application → Manifest / Service Workers; run Lighthouse "PWA".
+- **Known limitation:** after the SW/OneSignal change, users who already subscribed to push may need to re-open the app once (and possibly re-enable notifications) for the new worker to take over. Verify push after the first deploy.
+
+---
+
+## 10. Local storage keys
+
+| key | purpose |
+|---|---|
+| `theme` | `light` / `dark` (ThemeToggle toggles the `dark` class on `<html>`) |
+| `fundEvde_notifPromptDismissed` | user dismissed the push opt-in card |
+| `fundEvde_dismissedNotifs` | per-day dismissed in-app notification ids |
+| `people`, `transactions`, `expenses`, `categories`, `budgets`, `incomes`, `incomeSources` | **only** used by the dead `isMock` mode |
+
+---
+
+## 11. Build, run, deploy
+
+```bash
+npm install            # .npmrc sets legacy-peer-deps=true
+npm run dev            # http://localhost:5173 (SW is not active in dev)
+npm run build          # outputs dist/ (+ sw.js, manifest.webmanifest)
+npm run preview        # serve the production build locally (test PWA here)
+npm run lint
+```
+**Deploy:** push to `main` on GitHub → Vercel builds (`vite build`, output `dist`) and publishes to https://fund-evde.vercel.app. No env vars needed. `vercel.json` rewrites all paths to `/index.html` (static files still win) so deep links like `/person/abc` survive a refresh.
+
+Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the repo are stale logs from an old failed build and can be deleted.
+
+---
+
+## 12. Known issues, risks & roadmap
+
+**Correctness / data**
+- `people.totalBalance` is a client-side read-modify-write. Two devices or a double-tap can corrupt it. Prefer `increment()` inside a `writeBatch`, or derive the balance from transactions.
+- `deletePerson`, category deletion and multi-step writes are not atomic/batched; failures can leave orphans.
+- Money is stored as floating-point numbers; consider integer paise.
+- Dates are ISO strings in the user's local timezone context; consider Firestore `Timestamp` and an indexed `date` field with `orderBy`/range queries (needed once data grows, since all documents are currently downloaded).
+- Expenses/incomes cannot be edited (add/delete only); budgets can.
+
+**Security**
+- Rules not in repo → add `firestore.rules` + `firebase.json`, deploy with Firebase CLI, consider App Check (see [§8](#8-security-model)).
+- No email verification / password reset / Google sign-in.
+
+**UX / quality**
+- Native `alert()` for errors; replace with toasts.
+- `SettleModal` and some modals lack dark-mode styling; the Login screen is light-only.
+- Single 1.08 MB JS bundle; `oneSignal.js` is both statically and dynamically imported; add route-level `lazy()` splitting.
+- No tests, no CI lint step, README is the Vite template.
+- Currency/locale hard-coded to INR / en-IN.
+
+**Ideas:** recurring expenses, edit entries, search/filter, import CSV, multi-currency, shared/group expenses, category budgets, monthly summary email/push.
+
+---
+
+## 13. Changelog
+
+Newest first. Add an entry for every meaningful change.
+
+### 2026-12-09: PWA fix, logo, documentation
+- **Logo/brand:** new "F + gold coin" mark (`public/logo.svg`), shown on Login and Dashboard header; `favicon.svg` replaced (was empty).
+- **PWA now installable:** added the missing `pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`, `apple-touch-icon.png`, `favicon-32x32.png` (previously referenced by the manifest but absent from `public/`).
+- **Manifest:** separated `any` and `maskable` icons, added `id`, `scope`, `categories`, corrected theme/background colours.
+- **Service worker:** `navigateFallback` for SPA/offline shell, `cleanupOutdatedCaches`, `skipWaiting`/`clientsClaim`, font runtime caching; removed ineffective Firestore runtime caching.
+- **Push/SW conflict fixed:** OneSignal is now loaded inside the single Workbox worker (`importScripts` + `serviceWorkerPath: 'sw.js'`) instead of a second worker on scope `/`.
+- **Offline data:** Firestore now uses `persistentLocalCache` (IndexedDB, multi-tab).
+- **Hosting:** added `vercel.json` (SPA rewrite so refreshing `/person/:id` works; no-cache headers for `sw.js` and the manifest).
+- **index.html:** theme-color, apple-touch-icon, iOS standalone meta tags, description, `viewport-fit=cover`.
+- **Docs:** added this file.
+
+### Before 2026-12-09 (from git history, summarised)
+- Added week/month/year navigation, search and download features, UI and functionality updates.
+- OneSignal push integration iterated (separate init from `registerPush`, explicit `optIn`).
+- Income tracking ("credits") and income sources added alongside expenses.
+- Debt tracker with settle-up flow, WhatsApp reminders and person detail page.

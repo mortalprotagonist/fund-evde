@@ -113,9 +113,12 @@ export const Dashboard = () => {
       <div className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-indigo-50/80 to-transparent dark:from-indigo-950/30 dark:to-transparent pointer-events-none" />
       <div className="relative mx-auto max-w-lg px-4 pt-8">
         <header className="mb-7 flex items-center justify-between">
-          <div>
+          <div className="flex items-center gap-3">
+            <img src="/logo.svg" alt="" className="h-10 w-10 rounded-xl shadow-md shadow-indigo-200 dark:shadow-none" />
+            <div>
             <h1 className="text-2xl font-black tracking-tight bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent dark:from-indigo-400 dark:to-violet-400">Fund Evde</h1>
             <p className="text-xs font-medium text-gray-400 dark:text-zinc-600 mt-0.5">Personal finance tracker</p>
+          </div>
           </div>
           <div className="flex items-center justify-end gap-1.5">
             <ThemeToggle />
