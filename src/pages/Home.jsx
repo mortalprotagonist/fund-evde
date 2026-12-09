@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
 import { NotificationBanner } from '../components/NotificationBanner';
@@ -79,7 +80,7 @@ const Hero = ({ s, onEditLimit, onOpen }) => {
 
 export const Home = () => {
   const { currentUser } = useAuth();
-  const { openAdd } = useOutletContext();
+  const { openAdd, settings, saveSettings } = useOutletContext();
   const { expenses, loading: expensesLoading } = useExpenses();
   const { incomes } = useIncomes();
   const { budgets, setBudget, deleteBudget, loading: budgetsLoading } = useBudgets();
@@ -113,7 +114,18 @@ export const Home = () => {
           <div className="text-[13px] font-semibold text-muted">{greeting()}</div>
           <div className="text-[22px] font-extrabold tracking-tight text-ink">{name}</div>
         </div>
-        <AccountMenu onExport={() => exportExpenseCSV(expenses)} />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => Promise.resolve(saveSettings({ hideAmounts: !settings.hideAmounts })).catch((e) => toast.error(`Could not save that (${e?.code || 'error'}). Try again.`))}
+            aria-label={settings.hideAmounts ? 'Show amounts' : 'Hide amounts'}
+            aria-pressed={settings.hideAmounts}
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-muted"
+          >
+            {settings.hideAmounts ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+          <AccountMenu onExport={() => exportExpenseCSV(expenses)} />
+        </div>
       </header>
 
       <NotificationPrompt />

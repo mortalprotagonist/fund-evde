@@ -1,17 +1,32 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { EmailAuthProvider, deleteUser, reauthenticateWithCredential, sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { ManageList } from '../components/settings/ManageList';
-import { useCategories, useIncomeSources, useExpenses, useIncomes } from '../hooks/useExpenses';
+import { LimitSheet } from '../components/shell/LimitSheet';
+import { useBudgets, useCategories, useIncomeSources, useExpenses, useIncomes } from '../hooks/useExpenses';
+import { formatInr } from '../lib/quickAdd';
 import { exportExpenseCSV } from '../lib/exportCsv';
 import { deleteAllUserData, clearLocalData } from '../lib/accountData';
 import { toast } from '../lib/toast';
 
 const Row = ({ children }) => <div className="flex min-h-12 items-center justify-between gap-3">{children}</div>;
+const Switch = ({ checked, onChange, label }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    onClick={() => onChange(!checked)}
+    className={`relative h-7 w-12 flex-none rounded-full transition-colors ${checked ? 'bg-brand' : 'bg-line'}`}
+  >
+    <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`} />
+  </button>
+);
+
 const Card = ({ title, children }) => (
   <section aria-label={title} className="rounded-2xl border border-line bg-surface p-4">
     <h2 className="text-[15px] font-bold text-ink">{title}</h2>
@@ -26,12 +41,20 @@ export const Settings = () => {
   const { incomeSources, loading: sLoading, addIncomeSource, deleteIncomeSource } = useIncomeSources();
   const { expenses } = useExpenses();
   const { incomes } = useIncomes();
+  const { settings, saveSettings } = useOutletContext();
+  const { budgets, setBudget, deleteBudget } = useBudgets();
+  const [limitOpen, setLimitOpen] = useState(false);
+  const limit = budgets.find((b) => b.timeFrame === 'monthly')?.amount || 0;
   const [deleting, setDeleting] = useState(false);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
 
   const guard = (fn, msg) => async (...a) => {
     try { return await fn(...a); } catch { toast.error(msg); return undefined; }
+  };
+
+  const setPref = (patch) => {
+    Promise.resolve(saveSettings(patch)).catch((e) => toast.error(`Could not save that (${e?.code || 'error'}). Try again.`));
   };
 
   const resetPassword = async () => {
@@ -82,6 +105,27 @@ export const Settings = () => {
         {incomes.length > 0 && <p className="text-xs text-muted">{expenses.length} expenses and {incomes.length} money-in entries are saved.</p>}
       </Card>
 
+      <Card title="Preferences">
+        <Row>
+          <span className="text-sm font-semibold text-ink">Monthly limit</span>
+          <button type="button" onClick={() => setLimitOpen(true)} className="h-10 rounded-xl border border-line px-3 text-xs font-bold text-brand-ink">{limit > 0 ? formatInr(limit) : 'Not set'}</button>
+        </Row>
+        <Row>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-ink">Lend and borrow (People tab)</span>
+            <span className="block text-xs text-muted">Shows the People tab and the Lend / Owe option.</span>
+          </span>
+          <Switch checked={settings.lendBorrow} onChange={(v) => setPref({ lendBorrow: v })} label="Lend and borrow" />
+        </Row>
+        <Row>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-ink">Hide amounts</span>
+            <span className="block text-xs text-muted">Shows ₹••• instead of numbers, for when others can see your screen.</span>
+          </span>
+          <Switch checked={settings.hideAmounts} onChange={(v) => setPref({ hideAmounts: v })} label="Hide amounts" />
+        </Row>
+      </Card>
+
       <ManageList
         title="Categories"
         hint="Used when you log an expense. Deleting one does not change past entries."
@@ -129,6 +173,14 @@ export const Settings = () => {
           </form>
         )}
       </Card>
+      {limitOpen && (
+        <LimitSheet
+          current={limit}
+          onSave={(v) => Promise.resolve(setBudget('monthly', v)).catch(() => toast.error('Could not save the limit. Try again.'))}
+          onRemove={() => Promise.resolve(deleteBudget('monthly')).catch(() => toast.error('Could not remove the limit. Try again.'))}
+          onClose={() => setLimitOpen(false)}
+        />
+      )}
     </div>
   );
 };

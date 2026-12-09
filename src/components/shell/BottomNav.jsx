@@ -1,15 +1,19 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { House, ListChecks, Plus, Users, Layers } from 'lucide-react';
+import { House, ListChecks, Plus, Settings as SettingsIcon, Users } from 'lucide-react';
 
 // `match` lists extra path prefixes that keep the tab highlighted.
-const TABS = [
-  { to: '/', label: 'Home', icon: House },
-  { to: '/activity', label: 'Activity', icon: ListChecks },
-  { add: true },
-  { to: '/people', label: 'People', icon: Users, match: ['/person/'] },
-  { to: '/plan', label: 'Plan', icon: Layers },
-];
+const HOME = { to: '/', label: 'Home', icon: House };
+const ACTIVITY = { to: '/activity', label: 'Activity', icon: ListChecks };
+const PEOPLE = { to: '/people', label: 'People', icon: Users, match: ['/person/'] };
+const SETTINGS = { to: '/settings', label: 'Settings', icon: SettingsIcon };
+const ADD = { add: true };
+
+// The + button always sits in the middle. The Plan tab comes back in Phase 2, when it has something in it.
+// With People off there are only two tabs, so one goes on each side (Settings stays in the avatar menu).
+const tabsFor = (showPeople) => (showPeople
+  ? [HOME, ACTIVITY, ADD, PEOPLE, SETTINGS]
+  : [HOME, ADD, ACTIVITY]);
 
 const isActive = (pathname, tab) => {
   if (tab.to === '/') return pathname === '/';
@@ -17,15 +21,16 @@ const isActive = (pathname, tab) => {
   return (tab.match || []).some((p) => pathname.startsWith(p));
 };
 
-export const BottomNav = ({ onAdd }) => {
+export const BottomNav = ({ onAdd, showPeople = true }) => {
   const { pathname } = useLocation();
+  const tabs = tabsFor(showPeople);
   return (
     <nav
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
     >
       <div className="mx-auto flex h-[72px] max-w-lg items-start justify-around px-2 pt-2">
-        {TABS.map((tab) => {
+        {tabs.map((tab) => {
           if (tab.add) {
             return (
               <button

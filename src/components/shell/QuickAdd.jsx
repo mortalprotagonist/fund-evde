@@ -41,7 +41,7 @@ const Label = ({ children }) => (
   <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-muted">{children}</div>
 );
 
-const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, onAddIncome, onAddDebt, onUpdateEntry, onDeleteEntry }) => {
+const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, onAddIncome, onAddDebt, onUpdateEntry, onDeleteEntry, showDebt = true }) => {
   const { categories, addCategory } = useCategories();
   const { incomeSources, addIncomeSource } = useIncomeSources();
 
@@ -172,7 +172,7 @@ const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, 
             <h2 className="flex-1 pl-1 text-lg font-bold">{editing.kind === 'expense' ? 'Edit expense' : 'Edit money in'}</h2>
           ) : (
           <div role="tablist" aria-label="Entry type" className="flex flex-1 gap-1 rounded-2xl bg-app p-1">
-            {KINDS.map((k) => (
+            {KINDS.filter((k) => showDebt || k.key !== 'debt' || kind === 'debt').map((k) => (
               <button
                 key={k.key}
                 type="button"

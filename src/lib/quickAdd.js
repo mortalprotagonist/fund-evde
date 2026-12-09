@@ -57,4 +57,9 @@ export const cleanAmount = (raw) => {
   return rest.length ? `${whole}.${rest.join('').slice(0, 2)}` : whole;
 };
 
-export const formatInr = (n) => `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+// "Hide amounts" (Settings) masks every amount shown through formatInr. Set once by the app shell.
+let amountsHidden = false;
+export const setAmountsHidden = (v) => { amountsHidden = Boolean(v); };
+export const formatInr = (n) => (amountsHidden
+  ? '₹•••'
+  : `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
