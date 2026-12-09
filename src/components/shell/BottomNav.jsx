@@ -12,7 +12,7 @@ const TABS = [
 ];
 
 const isActive = (pathname, tab) => {
-  if (tab.to === '/') return pathname === '/' || pathname.startsWith('/insights');
+  if (tab.to === '/') return pathname === '/';
   if (pathname === tab.to || pathname.startsWith(`${tab.to}/`)) return true;
   return (tab.match || []).some((p) => pathname.startsWith(p));
 };

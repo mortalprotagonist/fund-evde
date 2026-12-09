@@ -10,15 +10,15 @@
 | **Live** | https://fund-evde.vercel.app |
 | **Repo** | https://github.com/mortalprotagonist/fund-evde (branch `main`) |
 | **Owner** | mortalprotagonist |
-| **Last reviewed** | 2026-12-09 |
+| **Last reviewed** | 2026-12-10 |
 
 ---
 
 ## 1. What the app does
 
-Two tools in one app, reached from the bottom tabs (Home = this month at a glance, Activity = every entry, People = debts; Plan and Insights are still being built):
+Two tools in one app, reached from the bottom tabs (Home = this month at a glance, Activity = every entry as a List or as Insights charts, People = debts; Plan is still being built):
 
-1. **Expense tracker** – log expenses and income ("credits"), organise by category/source, set weekly/monthly/yearly budgets, see period totals, category breakdown (pie chart), savings rate, history, and export CSV.
+1. **Expense tracker** – log expenses and income ("credits"), organise by category/source, set a monthly limit, see any period (week, month, year, custom) in Activity and Insights (category donut, bars, comparison with the previous period), and export CSV.
 2. **Debt tracker** – track money lent to / borrowed from people ("who owes whom"). Each person has a running balance, a transaction history, and a "settle up" flow.
 
 Extras: dark mode, in-app smart notifications (budget warnings, daily reminder, streaks), optional web push via OneSignal, CSV export, installable/offline-capable PWA.
@@ -35,7 +35,7 @@ Currency is hard-coded to INR (₹) and the locale is `en-IN` for dates in CSV e
 | Build | Vite 8 | `npm run dev / build / preview / lint` |
 | Styling | Tailwind CSS 4 (`@tailwindcss/postcss`) + `lucide-react` icons | Dark mode via `dark` class on `<html>`; palette is indigo → violet |
 | Routing | `react-router-dom` 7 | `BrowserRouter` (needs SPA rewrite, see `vercel.json`) |
-| Charts | `recharts` 3 | One `PieChart` for category breakdown |
+| Charts | `recharts` 3 | One donut (`PieChart`) on Insights; the bars are plain HTML |
 | Auth | Firebase Authentication | Email + password only |
 | Database | Cloud Firestore | Client SDK direct from browser; no custom server |
 | Push | OneSignal Web SDK v16 (`react-onesignal`) | Optional, user-initiated |
@@ -83,24 +83,22 @@ There is **no backend server, no API routes and no environment variables**; all 
     ├── lib/exportCsv.js        # exportExpenseCSV / exportDebtCSV
     ├── lib/quickAdd.js         # Pure helpers: local dates, usage sorting, recentRepeats, amount cleaning
     ├── lib/homeStats.js        # Pure: homeStats (spent/left/over, streak, week bars, upcoming), recentEntries, greeting
+    ├── lib/insights.js         # Pure: totals, previous/comparable window, categoryBreakdown, series (bars), highlights
     ├── lib/people.js           # Pure: netSummary, personStatus, visiblePeople, timeline (running balance), settle helpers
     ├── lib/trash.js            # Pure: soft-delete helpers (30-day Trash: isTrashed, trashDaysLeft, isExpired, trashEntries)
     ├── lib/activity.js         # Pure: periodWindow, toEntries, filterEntries, groupByDay, summarize, filterOptions
-    ├── components/shell/       # AppShell (layout), BottomNav, QuickAdd (add AND edit sheet), LimitSheet, AccountMenu, AppHeader
-    ├── components/activity/    # PeriodBar, FiltersSheet, EntryRow (swipe actions)
+    ├── components/shell/       # AppShell (layout), BottomNav, QuickAdd (add AND edit sheet), LimitSheet, AccountMenu
+    ├── components/activity/    # PeriodBar, FiltersSheet, EntryRow (swipe actions), InsightsView (charts body)
     ├── components/people/      # SettleSheet (full or partial repayment)
     ├── pages/
     │   ├── Login.jsx           # Sign in / sign up toggle
     │   ├── Home.jsx            # New Home: hero (3 states), Log it again, Coming up, Recent
-    │   ├── Activity.jsx        # Period control, filters, day groups, paging, edit, swipe, undo
-    │   ├── Insights.jsx        # TEMPORARY: the old ExpenseView (charts, weekly/yearly budgets, categories) until step 7
+    │   ├── Activity.jsx        # List | Insights switch, period control, filters, day groups, paging, edit, swipe, undo
     │   ├── People.jsx          # Net position, filter chips, search, people list
     │   ├── Trash.jsx           # Deleted entries: Restore, Delete forever (two taps), Empty trash
     │   ├── ComingSoon.jsx      # Placeholder for the Plan tab
     │   └── PersonDetail.jsx    # One person: balance, Add / Settle up / Remind, timeline with running balance, delete
     └── components/
-        ├── ExpenseTracker/
-        │   └── ExpenseView.jsx # Main expense UI (period nav, charts, history, budget)
         ├── ThemeToggle.jsx
         ├── NotificationBanner.jsx, NotificationPrompt.jsx
         └── Toaster.jsx         # Renders toasts (mounted once in App.jsx)
@@ -218,10 +216,10 @@ Auth user (uid) ──< people ──< transactions
 1. Any tab → tap the centre **+** in the bottom bar → `QuickAdd` opens on **Expense** (amount field focused).
 2. Type the amount, tap a category chip (most used first, or "Log it again" for a repeated entry), choose Today / Yesterday / Pick date, optionally add a note and payment method, **Save**. A new category is created first (random colour).
 3. `onAddExpense` → `addExpense` → `addDoc('expenses', {..., userId, date})`. The write is not awaited, so saving works offline; failures show a toast.
-4. `onSnapshot` fires → `useExpenses` state updates → `ExpenseView` re-aggregates (`useMemo`) → totals, pie chart, history, budget bar and notifications update instantly. If offline, the write is queued in Firestore's local cache and synced later.
+4. `onSnapshot` fires → `useExpenses` state updates → Home, Activity and Insights re-aggregate (`useMemo`), so totals, charts and lists update instantly. If offline, the write is queued in Firestore's local cache and synced later.
 
 ### 7.4 Viewing a period
-`ExpenseView` holds `periodType` (weekly/monthly/yearly) and `periodOffset` (0 = current, −1 = previous…). `getPeriodWindow()` computes `{start,end,label}` (weeks are Mon→Sun). Expenses and incomes inside the window are summed; savings = income − expenses; savings rate = net / income; category percentages are relative to the budget if set, else to the total.
+Activity (its List and Insights views share one period state) uses `periodWindow(type, offset, custom)` from `lib/activity.js` (`{start,end,label}`, `end` exclusive; weeks run Mon to Sun) and the shared `PeriodBar` (arrows plus Week / Month / Year / Custom). Entries dated in the future are not counted as spent.
 
 ### 7.5 Debt flow
 1. **+** → **Lend / Owe** tab in `QuickAdd` (I lent / I owe, person chip or new, amount, date, note). `PersonDetail`'s Add button opens the same sheet with that person pre-selected (`openAdd({kind:'debt', personId})`).
@@ -230,27 +228,36 @@ Auth user (uid) ──< people ──< transactions
 4. `PersonDetail`: balance, **Add**, **Settle up** (`SettleSheet`, full or partial, never more than what is open), **Remind** (WhatsApp, only when they owe you), a day-grouped history showing the balance after each entry, delete entry (moves to Trash, 6-second Undo) and delete person (confirmation; permanent, includes entries in Trash).
 
 ### 7.6 Notifications
-- **In-app** (`useNotifications`, pure & memoised): daily reminder after 19:00 if nothing logged today; budget ≥ 80 % (warning) / ≥ 100 % (danger); logging streak ≥ 3 days. Randomised messages. `NotificationBanner` lets the user dismiss each one per day (`localStorage`).
-- **Push** (`NotificationPrompt` → `lib/oneSignal.js`): user opts in → browser permission → OneSignal init (lazy) → `Notifications.requestPermission` + `PushSubscription.optIn`. Pushes themselves are sent from the OneSignal dashboard; nothing in this repo sends them.
+- **In-app** (`useNotifications`, pure & memoised) on Home: daily reminder after 19:00 if nothing logged today, and a logging streak (≥ 3 days) message. The budget warning / exceeded messages are still produced by the hook but Home filters them out, because the hero already shows limit progress calmly. Randomised messages. `NotificationBanner` lets the user dismiss each one per day (`localStorage`).
+- **Push** (`NotificationPrompt` on Home → `lib/oneSignal.js`): user opts in → browser permission → OneSignal init (lazy) → `Notifications.requestPermission` + `PushSubscription.optIn`. Pushes themselves are sent from the OneSignal dashboard; nothing in this repo sends them.
 
 ### 7.7 CSV export
-The download button in the header exports **expenses** (grouped by year) on Home or **debt transactions** on People (`lib/exportCsv.js`). Generated client-side with `Blob`.
+The avatar menu exports **expenses** (grouped by year) on Home or **lend/borrow entries** on People (`lib/exportCsv.js`). Trashed entries are not exported. Generated client-side with `Blob`.
 
 ### 7.8 Home (step 3)
 `Home.jsx` reads `useExpenses`, `useIncomes` and `useBudgets`, and calls `homeStats()` (`lib/homeStats.js`). The hero state is **derived, not stored**: a **monthly budget** document means a limit exists.
 - no monthly budget → **track**: "Spent in <month>", 7-day bars, comparison with the same days last month
 - budget and spent ≤ limit → **limit**: left to spend, progress bar, per-day allowance for the remaining days (excluding today), days left
 - spent > limit → **over**: "₹X over", calm dark-red card, reset date
-"Spent" counts only entries dated up to now. Entries dated later are "Coming up" (first two shown). "Log it again" shows the most repeated category + amount pairs (last 60 entries); tapping one opens `QuickAdd` pre-filled (`openAdd(preset)` via the outlet context). The streak is consecutive days with an entry, counting back from today or yesterday. "Set a monthly limit" and "Edit limit" use `LimitSheet` → `setBudget('monthly', n)`. The avatar opens `AccountMenu` (dark mode, export, log out). The calendar month is used; a custom month start day is not built yet.
+"Spent" counts only entries dated up to now. Entries dated later are "Coming up" (first two shown). "Log it again" shows the most repeated category + amount pairs (last 60 entries); tapping one opens `QuickAdd` pre-filled (`openAdd(preset)` via the outlet context). The streak is consecutive days with an entry, counting back from today or yesterday. "Set a monthly limit" and "Edit limit" use `LimitSheet` → `setBudget('monthly', n)`. Under the hero: the push opt-in card and the reminder / streak banners. A link at the bottom opens `/activity?view=charts` (Insights). The avatar opens `AccountMenu` (dark mode, export, Trash, log out). The calendar month is used; a custom month start day is not built yet.
 
 ### 7.9 Activity (step 4)
-`Activity.jsx` merges expenses and money in (`toEntries`) and shows one period at a time: Week (Mon–Sun), Month, Year or a Custom from/to range, with previous/next arrows. `FiltersSheet` filters by type, category or source, payment method, amount range and sort order (active filters show as removable chips; the sheet's button shows the live match count). Entries are grouped by day with a daily total (or one flat list when sorted by amount). Only 30 rows show at first; "Show 30 more" reveals more, and paging resets when the period or filters change. Tap a row to edit it (same `QuickAdd` sheet in edit mode, with a delete button); swipe a row left for Edit / Delete. **Delete moves the entry to Trash** (see §7.10) and shows a 6-second Undo toast that restores it. Debt (lend/borrow) transactions are not shown here; they live under People.
+`Activity.jsx` merges expenses and money in (`toEntries`) and shows one period at a time: Week (Mon–Sun), Month, Year or a Custom from/to range, with previous/next arrows. `FiltersSheet` filters by type, category or source, payment method, amount range and sort order (active filters show as removable chips; the sheet's button shows the live match count). Entries are grouped by day with a daily total (or one flat list when sorted by amount). Only 30 rows show at first; "Show 30 more" reveals more, and paging resets when the period or filters change. Tap a row to edit it (same `QuickAdd` sheet in edit mode, with a delete button); swipe a row left for Edit / Delete. **Delete moves the entry to Trash** (see §7.10) and shows a 6-second Undo toast that restores it. Debt (lend/borrow) transactions are not shown here; they live under People. A **List | Insights** switch at the top changes the view (`?view=charts` in the URL, `replace` navigation so Back is not polluted); the period stays the same when switching, filters apply to the list only.
 
 ### 7.10 Trash (step 5)
 Deleting an expense or money-in entry only sets `deletedAt` (ISO timestamp) on the document (`deleteExpense` / `deleteIncome`). `useExpenses` / `useIncomes` return `expenses` / `incomes` without trashed documents, so Home, Activity, Insights, "Log it again" and CSV export never see them, plus a `trashed` list. The Trash page (`/trash`, opened from the account menu) lists them with days left; **Restore** removes the field (`restoreExpense(id)` uses `deleteField()`), **Delete forever** (second tap to confirm) and **Empty trash** call `purgeExpense` / `purgeIncome` (hard delete). Entries older than 30 days are hard-deleted by the hooks whenever the snapshot loads (`purgeExpired`; client side, no server job). Lend/borrow entries are covered too: `useTransactions` returns `transactions` (without trashed) plus `trashed`, and the Trash page shows them as "You lent Asha" etc. Restoring one re-applies its balance effect. Documents only gain a field, so the Firestore rules are unaffected.
 
 ### 7.11 People (step 6)
 `People.jsx` shows the **net position** (everyone's balances added up: "Overall, people owe you ₹X" / "you owe ₹X" / "Everything is settled") with "They owe you" and "You owe" totals underneath, filter chips (All / Owe you / You owe / Settled, each with a count), a name search once there are 6 or more people, and the list sorted by biggest open balance with settled people last and dimmed. Each row shows the status and when the last entry was made. Balances within half a paisa of zero count as settled (`lib/people.js`, `roundMoney`). Deleted entries go to the shared Trash (§7.10).
+
+### 7.12 Insights (step 7)
+`InsightsView` (`components/activity/InsightsView.jsx`) is the "Insights" view of the Activity page (`/activity?view=charts`; the old `/insights` address redirects there; Home links to it too). It receives the period window and the data from Activity. `lib/insights.js` holds the logic:
+- **Summary card**: Spent, how it compares with the previous period (previous month / year, the previous 7 days for a week, or the same number of days before a custom range; while the current period is still running only the same number of days of the previous one are compared, e.g. "than the same days of November"), Money in, and Left over (or "Spent more than in") when there is money in.
+- **Where it went**: donut and list by category (top 5 plus "Other (n)"), with percentages.
+- **Spending by day / week / month**: bars chosen by window length (up to 31 days = days, up to 126 days = 7-day chunks, longer = calendar months). Tap a bar for the amount; the highest bar is gold; future bars are greyed.
+- **Highlights**: average per day (elapsed days only), highest day/week/month, biggest single expense.
+- **Money in**: totals by source.
+The old `ExpenseView` (weekly / yearly budgets, in-page category delete, pie chart, history list) and `AppHeader` were deleted. Existing weekly / yearly `budgets` documents stay in Firestore but are ignored; only the monthly limit is used.
 
 ---
 
@@ -345,8 +352,9 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 
 **UX / quality**
 - ~~Native `alert()`~~ replaced with toasts (`src/lib/toast.js`).
-- The Login screen and the old charts screen (`ExpenseView`) lack some dark-mode styling.
-- Single 1.08 MB JS bundle; `oneSignal.js` is both statically and dynamically imported; add route-level `lazy()` splitting.
+- The Login screen lacks some dark-mode styling; the notification banner and push prompt still use their older look.
+- No screen can delete categories or income sources until settings (step 8); `deleteCategory` / `deleteIncomeSource` exist in the hooks.
+- Single ~1.15 MB JS bundle; `oneSignal.js` is both statically and dynamically imported; add route-level `lazy()` splitting.
 - No tests, no CI lint step, README is the Vite template.
 - Currency/locale hard-coded to INR / en-IN.
 
@@ -357,6 +365,15 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 ## 13. Changelog
 
 Newest first. Add an entry for every meaningful change.
+
+### 2026-12-10: Insights moved into Activity
+- Insights is no longer a separate page: Activity has a **List | Insights** switch and both views share the period control. `/insights` redirects to `/activity?view=charts`. The bottom bar highlights Activity for it (Home no longer does). `pages/Insights.jsx` became `components/activity/InsightsView.jsx` (body only).
+
+### 2026-12-10: Phase 1 step 7, Insights
+- New Insights screen (`InsightsView` + `lib/insights.js`, see §7.12; first built as its own page, then moved into Activity): spent / money in / left over with a comparison to the previous period, category donut, bars by day / week / month, highlights and money in by source. Works for Week, Month, Year and Custom ranges.
+- Deleted `ExpenseView.jsx` and `AppHeader.jsx`. Gone for now: weekly and yearly budgets (only the monthly limit exists), deleting categories from the old screen (comes back in settings, step 8), the old history list (use Activity).
+- The push opt-in card and the daily-reminder / streak banners moved from the old screen to Home; the budget warning banners are no longer shown (the Home hero covers it).
+- Home's link text changed from "Charts and budgets" to "Insights".
 
 ### 2026-12-10: Trash covers lend/borrow entries
 - Deleting an entry on a person's page now moves it to Trash instead of erasing it (`removeTransaction` sets `deletedAt` and reverses the balance in one batch; `restoreTransaction` re-applies it; `purgeTransaction` removes it for good). Entries older than 30 days are removed on load.

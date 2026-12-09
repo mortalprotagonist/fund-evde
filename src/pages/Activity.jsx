@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useExpenses, useIncomes } from '../hooks/useExpenses';
 import { PeriodBar } from '../components/activity/PeriodBar';
 import { FiltersSheet } from '../components/activity/FiltersSheet';
 import { EntryRow } from '../components/activity/EntryRow';
+import { InsightsView } from '../components/activity/InsightsView';
 import { QuickAdd } from '../components/shell/QuickAdd';
 import {
   PAGE_SIZE, periodWindow, toEntries, defaultFilters, countActive, filterEntries,
@@ -19,6 +21,9 @@ export const Activity = () => {
   const { expenses, loading: eLoading, deleteExpense, updateExpense, restoreExpense } = useExpenses();
   const { incomes, loading: iLoading, deleteIncome, updateIncome, restoreIncome } = useIncomes();
 
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'charts' ? 'charts' : 'list';
+  const setView = (v) => { setOpenRow(null); setParams(v === 'charts' ? { view: 'charts' } : {}, { replace: true }); };
   const [type, setType] = useState('month');
   const [offset, setOffset] = useState(0);
   const [custom, setCustom] = useState(() => ({ from: localDateStr(addDays(new Date(), -6)), to: localDateStr() }));
@@ -84,7 +89,23 @@ export const Activity = () => {
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5">
-      <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Activity</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Activity</h1>
+        <div role="tablist" aria-label="View" className="flex gap-1 rounded-2xl bg-line/60 p-1">
+          {[['list', 'List'], ['charts', 'Insights']].map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={view === k}
+              onClick={() => setView(k)}
+              className={`min-h-9 rounded-xl px-3.5 text-sm font-bold transition-colors ${view === k ? 'bg-surface text-brand-ink shadow-sm' : 'text-muted'}`}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <PeriodBar
         type={type}
@@ -95,6 +116,10 @@ export const Activity = () => {
         onCustom={setCustom}
       />
 
+      {view === 'charts' ? (
+        <InsightsView type={type} win={win} expenses={expenses} incomes={incomes} ready={!eLoading && !iLoading} />
+      ) : (
+        <>
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <button
@@ -173,6 +198,9 @@ export const Activity = () => {
         >
           Show {Math.min(PAGE_SIZE, list.length - shown)} more ({list.length - shown} left)
         </button>
+      )}
+
+        </>
       )}
 
       {filtersOpen && (

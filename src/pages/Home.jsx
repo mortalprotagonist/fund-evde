@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../hooks/useNotifications';
+import { NotificationBanner } from '../components/NotificationBanner';
+import { NotificationPrompt } from '../components/NotificationPrompt';
 import { useExpenses, useIncomes, useBudgets } from '../hooks/useExpenses';
 import { AccountMenu } from '../components/shell/AccountMenu';
 import { LimitSheet } from '../components/shell/LimitSheet';
@@ -75,6 +78,9 @@ export const Home = () => {
   const { incomes } = useIncomes();
   const { budgets, setBudget, deleteBudget, loading: budgetsLoading } = useBudgets();
   const [limitOpen, setLimitOpen] = useState(false);
+  const { notifications } = useNotifications({ expenses, budgets, timeFrame: 'monthly' });
+  // The hero already shows limit progress calmly, so only the daily reminder and streak banners are kept.
+  const banners = useMemo(() => notifications.filter((n) => n.type === 'reminder' || n.type === 'success'), [notifications]);
 
   const limit = budgets.find((b) => b.timeFrame === 'monthly')?.amount || 0;
   const stats = useMemo(() => homeStats(expenses, limit), [expenses, limit]);
@@ -102,6 +108,9 @@ export const Home = () => {
         </div>
         <AccountMenu onExport={() => exportExpenseCSV(expenses)} />
       </header>
+
+      <NotificationPrompt />
+      <NotificationBanner notifications={banners} />
 
       {ready
         ? <Hero s={stats} onEditLimit={() => setLimitOpen(true)} />
@@ -188,7 +197,7 @@ export const Home = () => {
         </section>
       )}
 
-      <Link to="/insights" className="text-center text-[13px] font-bold text-brand-ink">Charts and budgets ›</Link>
+      <Link to="/activity?view=charts" className="text-center text-[13px] font-bold text-brand-ink">Insights ›</Link>
 
       {limitOpen && <LimitSheet current={limit} onSave={saveLimit} onRemove={removeLimit} onClose={() => setLimitOpen(false)} />}
     </div>
