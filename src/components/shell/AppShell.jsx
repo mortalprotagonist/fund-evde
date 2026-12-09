@@ -54,7 +54,7 @@ export const AppShell = () => {
   setAmountsHidden(settings.hideAmounts);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-zinc-950 text-ink transition-colors duration-300">
+    <div className="min-h-screen bg-app text-ink">
       <Outlet key={settings.hideAmounts ? 'hidden' : 'shown'} context={{ openAdd, settings, saveSettings }} />
       <BottomNav onAdd={() => openAdd()} showPeople={settings.lendBorrow} />
       {isNew && currentUser && <Onboarding onDone={finishOnboarding} />}

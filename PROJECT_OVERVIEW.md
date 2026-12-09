@@ -328,7 +328,7 @@ Other security notes: no email verification, no rate limiting beyond Firebase de
 
 | key | purpose |
 |---|---|
-| `theme` | `light` / `dark` (ThemeToggle toggles the `dark` class on `<html>`) |
+| `theme` | `light` / `dark`, only once the person has chosen (otherwise the phone's setting is followed). Applied by `lib/theme.js` and an inline script in `index.html` |
 | `fundEvde_notifPromptDismissed` | user dismissed the push opt-in card |
 | `fundEvde_dismissedNotifs` | per-day dismissed in-app notification ids |
 | `fundEvde_installSnoozeUntil` | timestamp until which the Home install card stays hidden |
@@ -383,6 +383,10 @@ Newest first. Add an entry for every meaningful change.
 
 ### 2026-12-10: Insights moved into Activity
 - Insights is no longer a separate page: Activity has a **List | Insights** switch and both views share the period control. `/insights` redirects to `/activity?view=charts`. The bottom bar highlights Activity for it (Home no longer does). `pages/Insights.jsx` became `components/activity/InsightsView.jsx` (body only).
+
+### 2026-12-10: Theme and login polish
+- New `lib/theme.js` plus an inline script in `index.html`: the theme is applied before first paint. With no saved choice the phone's light/dark setting is followed (and tracked live); choosing in the menu or Settings saves `theme`. The browser bar colour (`theme-color`) follows the theme. Fixes a bug where the `dark` class was only applied once the toggle had been drawn.
+- Page background is the `bg-app` token (a little darker, `#eff1f8`) so white cards stand out; `body` uses the tokens too. Login page rewritten with the tokens (dark mode works, bigger touch targets, autocomplete hints).
 
 ### 2026-12-10: Install the app
 - `lib/install.js` keeps the browser's `beforeinstallprompt` event (imported from `main.jsx` so it is not missed) and detects iOS. `InstallButton` installs directly on Chrome/Edge/Android and opens Add to Home Screen steps on iPhone/iPad; it renders nothing when already installed or unsupported. Shown as a quiet link on the Login page, a dismissible card on Home after the first entry (snoozed 14 days, `fundEvde_installSnoozeUntil`), and an entry in Settings > Account.

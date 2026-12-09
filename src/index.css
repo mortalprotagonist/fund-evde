@@ -14,7 +14,7 @@
   --color-gold: #f5b83d;
   --color-money-in: #047857;
   --color-money-out: #be123c;
-  --color-app: #f5f6fb;
+  --color-app: #eff1f8;
   --color-surface: #ffffff;
   --color-line: #e5e7f0;
   --color-ink: #0f1222;
@@ -50,8 +50,8 @@
   body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    color: #111827;
-    background-color: #f9fafb;
+    color: var(--color-ink);
+    background-color: var(--color-app);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
   }
 }

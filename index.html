@@ -7,7 +7,20 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Fund Evde: track expenses, income, budgets and who owes whom." />
-    <meta name="theme-color" content="#4f46e5" />
+    <meta name="theme-color" content="#f5f6fb" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Pick light or dark before the first paint (same rule as src/lib/theme.js).
+      (function () {
+        try {
+          var t = localStorage.getItem('theme');
+          if (t !== 'light' && t !== 'dark') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          if (t === 'dark') document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = t;
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#0b0d14' : '#f5f6fb');
+        } catch (e) {}
+      })();
+    </script>
     <meta name="application-name" content="Fund Evde" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
