@@ -83,6 +83,7 @@ There is **no backend server, no API routes and no environment variables**; all 
     ├── lib/exportCsv.js        # exportExpenseCSV / exportDebtCSV
     ├── lib/quickAdd.js         # Pure helpers: local dates, usage sorting, recentRepeats, amount cleaning
     ├── lib/homeStats.js        # Pure: homeStats (spent/left/over, streak, week bars, upcoming), recentEntries, greeting
+    ├── lib/trash.js            # Pure: soft-delete helpers (30-day Trash: isTrashed, trashDaysLeft, isExpired, trashEntries)
     ├── lib/activity.js         # Pure: periodWindow, toEntries, filterEntries, groupByDay, summarize, filterOptions
     ├── components/shell/       # AppShell (layout), BottomNav, QuickAdd (add AND edit sheet), LimitSheet, AccountMenu, AppHeader
     ├── components/activity/    # PeriodBar, FiltersSheet, EntryRow (swipe actions)
@@ -92,6 +93,7 @@ There is **no backend server, no API routes and no environment variables**; all 
     │   ├── Activity.jsx        # Period control, filters, day groups, paging, edit, swipe, undo
     │   ├── Insights.jsx        # TEMPORARY: the old ExpenseView (charts, weekly/yearly budgets, categories) until step 7
     │   ├── People.jsx          # Debt summary and people list
+    │   ├── Trash.jsx           # Deleted entries: Restore, Delete forever (two taps), Empty trash
     │   ├── ComingSoon.jsx      # Placeholder for the Plan tab
     │   └── PersonDetail.jsx    # One person's balance + history + settle/delete
     └── components/
@@ -174,9 +176,9 @@ Dates are stored as **ISO-8601 strings** (not Firestore `Timestamp`s); amounts a
 
 ### Expense tracker
 
-**`expenses/{id}`**: `userId`, `amount`, `note`, `date`, `categoryId`, `categoryName`, `colorHex` (category name/colour are **copied onto the expense** at write time so history survives category edits).
+**`expenses/{id}`**: `userId`, `amount`, `note`, `date`, `categoryId`, `categoryName`, `colorHex` (category name/colour are **copied onto the expense** at write time so history survives category edits). Optional `deletedAt` (ISO string): present means the entry is in Trash.
 
-**`incomes/{id}`**: `userId`, `amount`, `note`, `date`, `sourceId`, `sourceName`, `colorHex` (same denormalisation pattern).
+**`incomes/{id}`**: `userId`, `amount`, `note`, `date`, `sourceId`, `sourceName`, `colorHex` (same denormalisation pattern), optional `deletedAt` (Trash).
 
 **`categories/{id}`**: `userId`, `name`, `colorHex`.
 **`incomeSources/{id}`**: `userId`, `name`, `colorHex`.
@@ -240,7 +242,10 @@ The download button in the header exports **expenses** (grouped by year) on Home
 "Spent" counts only entries dated up to now. Entries dated later are "Coming up" (first two shown). "Log it again" shows the most repeated category + amount pairs (last 60 entries); tapping one opens `QuickAdd` pre-filled (`openAdd(preset)` via the outlet context). The streak is consecutive days with an entry, counting back from today or yesterday. "Set a monthly limit" and "Edit limit" use `LimitSheet` → `setBudget('monthly', n)`. The avatar opens `AccountMenu` (dark mode, export, log out). The calendar month is used; a custom month start day is not built yet.
 
 ### 7.9 Activity (step 4)
-`Activity.jsx` merges expenses and money in (`toEntries`) and shows one period at a time: Week (Mon–Sun), Month, Year or a Custom from/to range, with previous/next arrows. `FiltersSheet` filters by type, category or source, payment method, amount range and sort order (active filters show as removable chips; the sheet's button shows the live match count). Entries are grouped by day with a daily total (or one flat list when sorted by amount). Only 30 rows show at first; "Show 30 more" reveals more, and paging resets when the period or filters change. Tap a row to edit it (same `QuickAdd` sheet in edit mode, with a delete button); swipe a row left for Edit / Delete. **Delete is instant with a 6-second Undo toast** that writes the same document back under its old id (`restoreExpense` / `restoreIncome`). Debt (lend/borrow) transactions are not shown here; they live under People.
+`Activity.jsx` merges expenses and money in (`toEntries`) and shows one period at a time: Week (Mon–Sun), Month, Year or a Custom from/to range, with previous/next arrows. `FiltersSheet` filters by type, category or source, payment method, amount range and sort order (active filters show as removable chips; the sheet's button shows the live match count). Entries are grouped by day with a daily total (or one flat list when sorted by amount). Only 30 rows show at first; "Show 30 more" reveals more, and paging resets when the period or filters change. Tap a row to edit it (same `QuickAdd` sheet in edit mode, with a delete button); swipe a row left for Edit / Delete. **Delete moves the entry to Trash** (see §7.10) and shows a 6-second Undo toast that restores it. Debt (lend/borrow) transactions are not shown here; they live under People.
+
+### 7.10 Trash (step 5)
+Deleting an expense or money-in entry only sets `deletedAt` (ISO timestamp) on the document (`deleteExpense` / `deleteIncome`). `useExpenses` / `useIncomes` return `expenses` / `incomes` without trashed documents, so Home, Activity, Insights, "Log it again" and CSV export never see them, plus a `trashed` list. The Trash page (`/trash`, opened from the account menu) lists them with days left; **Restore** removes the field (`restoreExpense(id)` uses `deleteField()`), **Delete forever** (second tap to confirm) and **Empty trash** call `purgeExpense` / `purgeIncome` (hard delete). Entries older than 30 days are hard-deleted by the hooks whenever the snapshot loads (`purgeExpired`; client side, no server job). Lend/borrow transactions are not covered by Trash. Documents only gain a field, so the Firestore rules are unaffected.
 
 ---
 
@@ -327,7 +332,7 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 - Category deletion still leaves expenses pointing at a removed category (they keep the copied name and colour).
 - Money is stored as floating-point numbers; consider integer paise.
 - Dates are ISO strings in the user's local timezone context; consider Firestore `Timestamp` and an indexed `date` field with `orderBy`/range queries (needed once data grows, since all documents are currently downloaded).
-- Expenses and income can be edited in place from Activity (`updateExpense` / `updateIncome`). Delete is a hard delete with a short Undo; a 30-day Trash comes in step 5.
+- Expenses and income can be edited in place from Activity (`updateExpense` / `updateIncome`). Delete moves an entry to a 30-day Trash (step 5); lend/borrow transactions still hard-delete.
 
 **Security**
 - `firestore.rules` is in the repo but **not yet deployed or emulator-tested**; deploy with the Firebase CLI and consider App Check (see [§8](#8-security-model)).
@@ -347,6 +352,12 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 ## 13. Changelog
 
 Newest first. Add an entry for every meaningful change.
+
+### 2026-12-10: Phase 1 step 5, Trash (soft delete)
+- Deleting an expense or money-in entry sets `deletedAt` instead of removing the document; hooks hide trashed entries and expose `trashed`, `purgeExpense`/`purgeIncome`, and `restoreExpense(id)`/`restoreIncome(id)` (now `deleteField()` based).
+- New `/trash` page with Restore, Delete forever, Empty trash; account menu has a Trash item. Entries older than 30 days are removed automatically on load (`lib/trash.js`).
+- Activity's Undo restores from Trash. Old Insights view delete also goes to Trash.
+- Trip/custom-period budgets were considered and dropped: Activity's Custom period covers it.
 
 ### 2026-12-10: Phase 1 step 4, Activity screen
 - New `Activity` tab (see §7.9): period control, filters sheet, removable filter chips, day groups with totals, "Show 30 more" paging, tap to edit, swipe Edit/Delete, Undo toast.

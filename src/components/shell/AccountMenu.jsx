@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Download, LogOut } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Download, LogOut, Trash2 } from 'lucide-react';
 import { ThemeToggle } from '../ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
 
-// Avatar button with a small menu: theme, export, log out.
+// Avatar button with a small menu: theme, export, trash, log out.
 export const AccountMenu = ({ onExport }) => {
   const { currentUser, logout } = useAuth();
   const [open, setOpen] = useState(false);
@@ -46,6 +47,9 @@ export const AccountMenu = ({ onExport }) => {
                 <Download size={18} className="text-muted" />Export expenses (CSV)
               </button>
             )}
+            <Link to="/trash" role="menuitem" onClick={() => setOpen(false)} className={row}>
+              <Trash2 size={18} className="text-muted" />Trash
+            </Link>
             <button type="button" role="menuitem" onClick={logout} className={`${row} text-money-out`}>
               <LogOut size={18} />Log out
             </button>

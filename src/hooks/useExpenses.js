@@ -1,10 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { db } from '../firebase/config';
-import { collection, onSnapshot, addDoc, setDoc, updateDoc, doc, query, where, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, updateDoc, doc, query, where, deleteDoc, deleteField } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { toast } from '../lib/toast';
+import { isTrashed, isExpired } from '../lib/trash';
 
 const isMock = !db.app.options.projectId || db.app.options.projectId === "YOUR_PROJECT_ID";
+
+// Remove entries that have been in Trash longer than 30 days. Failures are ignored; it retries next time.
+const purgeExpired = (collName, docs) => {
+  docs.filter((d) => isExpired(d.deletedAt)).forEach((d) => {
+    Promise.resolve(deleteDoc(doc(db, collName, d.id))).catch(() => {});
+  });
+};
 
 const DEFAULT_CATEGORIES = [
   { name: 'Food', colorHex: '#4F46E5' }, // Indigo 600
@@ -128,7 +136,9 @@ export const useCategories = () => {
 
 export const useExpenses = () => {
   const { currentUser } = useAuth();
-  const [expenses, setExpenses] = useState([]);
+  const [all, setExpenses] = useState([]);
+  const expenses = useMemo(() => all.filter((d) => !isTrashed(d)), [all]);
+  const trashed = useMemo(() => all.filter(isTrashed), [all]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -147,6 +157,7 @@ export const useExpenses = () => {
       const docsData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       docsData.sort((a, b) => new Date(b.date) - new Date(a.date));
       setExpenses(docsData);
+      purgeExpired('expenses', docsData);
       setLoading(false);
     });
 
@@ -173,19 +184,29 @@ export const useExpenses = () => {
     return docRef.id;
   };
 
+  // Delete = move to Trash (kept 30 days). purgeExpense removes it for good.
   const deleteExpense = async (id) => {
     if (!currentUser) throw new Error("Not logged in");
-    
+    const deletedAt = new Date().toISOString();
+
     if (isMock) {
-      localExpenses = localExpenses.filter(e => e.id !== id);
+      localExpenses = localExpenses.map(e => (e.id === id ? { ...e, deletedAt } : e));
       saveLocal();
-      
-      const filtered = localExpenses.filter(e => !e.userId || e.userId === currentUser.uid);
-      filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
-      setExpenses([...filtered]);
+      setExpenses(localExpenses.filter(e => !e.userId || e.userId === currentUser.uid));
       return;
     }
 
+    await updateDoc(doc(db, 'expenses', id), { deletedAt });
+  };
+
+  const purgeExpense = async (id) => {
+    if (!currentUser) throw new Error("Not logged in");
+    if (isMock) {
+      localExpenses = localExpenses.filter(e => e.id !== id);
+      saveLocal();
+      setExpenses(localExpenses.filter(e => !e.userId || e.userId === currentUser.uid));
+      return;
+    }
     await deleteDoc(doc(db, 'expenses', id));
   };
 
@@ -195,14 +216,20 @@ export const useExpenses = () => {
     await updateDoc(doc(db, 'expenses', id), patch);
   };
 
-  // Undo a delete: write the same document back under its old id.
-  const restoreExpense = async (entry) => {
+  // Bring an entry back from Trash. Accepts the id or the entry.
+  const restoreExpense = async (entryOrId) => {
     if (!currentUser) throw new Error("Not logged in");
-    const { id, ...data } = entry;
-    await setDoc(doc(db, 'expenses', id), { ...data, userId: currentUser.uid });
+    const id = typeof entryOrId === 'object' ? entryOrId.id : entryOrId;
+    if (isMock) {
+      localExpenses = localExpenses.map(e => { if (e.id !== id) return e; const { deletedAt: _d, ...rest } = e; return rest; });
+      saveLocal();
+      setExpenses(localExpenses.filter(e => !e.userId || e.userId === currentUser.uid));
+      return;
+    }
+    await updateDoc(doc(db, 'expenses', id), { deletedAt: deleteField() });
   };
 
-  return { expenses, loading, addExpense, deleteExpense, updateExpense, restoreExpense };
+  return { expenses, trashed, loading, addExpense, deleteExpense, purgeExpense, updateExpense, restoreExpense };
 };
 
 export const useBudgets = () => {
@@ -333,7 +360,9 @@ export const useIncomeSources = () => {
 // ── Incomes hook (mirrors useExpenses) ────────────────────────────────────────
 export const useIncomes = () => {
   const { currentUser } = useAuth();
-  const [incomes, setIncomes] = useState([]);
+  const [all, setIncomes] = useState([]);
+  const incomes = useMemo(() => all.filter((d) => !isTrashed(d)), [all]);
+  const trashed = useMemo(() => all.filter(isTrashed), [all]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -352,6 +381,7 @@ export const useIncomes = () => {
       const docsData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       docsData.sort((a, b) => new Date(b.date) - new Date(a.date));
       setIncomes(docsData);
+      purgeExpired('incomes', docsData);
       setLoading(false);
     });
     return () => unsub();
@@ -375,12 +405,22 @@ export const useIncomes = () => {
 
   const deleteIncome = async (id) => {
     if (!currentUser) throw new Error('Not logged in');
+    const deletedAt = new Date().toISOString();
+    if (isMock) {
+      localIncomes = localIncomes.map(i => (i.id === id ? { ...i, deletedAt } : i));
+      saveLocalIncome();
+      setIncomes(localIncomes.filter(i => !i.userId || i.userId === currentUser.uid));
+      return;
+    }
+    await updateDoc(doc(db, 'incomes', id), { deletedAt });
+  };
+
+  const purgeIncome = async (id) => {
+    if (!currentUser) throw new Error('Not logged in');
     if (isMock) {
       localIncomes = localIncomes.filter(i => i.id !== id);
       saveLocalIncome();
-      const filtered = localIncomes.filter(i => !i.userId || i.userId === currentUser.uid);
-      filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
-      setIncomes([...filtered]);
+      setIncomes(localIncomes.filter(i => !i.userId || i.userId === currentUser.uid));
       return;
     }
     await deleteDoc(doc(db, 'incomes', id));
@@ -391,11 +431,17 @@ export const useIncomes = () => {
     await updateDoc(doc(db, 'incomes', id), patch);
   };
 
-  const restoreIncome = async (entry) => {
+  const restoreIncome = async (entryOrId) => {
     if (!currentUser) throw new Error('Not logged in');
-    const { id, ...data } = entry;
-    await setDoc(doc(db, 'incomes', id), { ...data, userId: currentUser.uid });
+    const id = typeof entryOrId === 'object' ? entryOrId.id : entryOrId;
+    if (isMock) {
+      localIncomes = localIncomes.map(i => { if (i.id !== id) return i; const { deletedAt: _d, ...rest } = i; return rest; });
+      saveLocalIncome();
+      setIncomes(localIncomes.filter(i => !i.userId || i.userId === currentUser.uid));
+      return;
+    }
+    await updateDoc(doc(db, 'incomes', id), { deletedAt: deleteField() });
   };
 
-  return { incomes, loading, addIncome, deleteIncome, updateIncome, restoreIncome };
+  return { incomes, trashed, loading, addIncome, deleteIncome, purgeIncome, updateIncome, restoreIncome };
 };

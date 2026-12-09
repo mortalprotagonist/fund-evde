@@ -5,6 +5,7 @@ import { Activity } from './pages/Activity';
 import { Insights } from './pages/Insights';
 import { People } from './pages/People';
 import { ComingSoon } from './pages/ComingSoon';
+import { Trash } from './pages/Trash';
 import { AppShell } from './components/shell/AppShell';
 import { Layers } from 'lucide-react';
 import { PersonDetail } from './pages/PersonDetail';
@@ -32,6 +33,7 @@ function App() {
             <Route path="/person/:id" element={<PersonDetail />} />
             <Route path="/plan" element={<ComingSoon icon={Layers} title="Plan" body="Budgets, accounts and upcoming bills are coming soon." />} />
             <Route path="/insights" element={<Insights />} />
+            <Route path="/trash" element={<Trash />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

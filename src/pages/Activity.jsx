@@ -69,13 +69,12 @@ export const Activity = () => {
 
   const remove = (entry) => {
     const isExpense = entry.kind === 'expense';
-    const snapshot = entry.raw;
     const fail = () => toast.error('Could not delete. Check your connection and try again.');
     Promise.resolve(isExpense ? deleteExpense(entry.id) : deleteIncome(entry.id)).catch(fail);
     setOpenRow(null);
-    toast.info(`Deleted ${formatInr(entry.amount)}`, 6000, {
+    toast.info(`Moved ${formatInr(entry.amount)} to Trash`, 6000, {
       label: 'Undo',
-      onClick: () => Promise.resolve(isExpense ? restoreExpense(snapshot) : restoreIncome(snapshot)).catch(() => toast.error('Could not undo. Add it again.')),
+      onClick: () => Promise.resolve(isExpense ? restoreExpense(entry.id) : restoreIncome(entry.id)).catch(() => toast.error('Could not undo. Add it again.')),
     });
   };
 
