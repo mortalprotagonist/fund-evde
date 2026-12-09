@@ -73,7 +73,7 @@ export const Home = () => {
   const { openAdd } = useOutletContext();
   const { expenses, loading: expensesLoading } = useExpenses();
   const { incomes } = useIncomes();
-  const { budgets, setBudget, loading: budgetsLoading } = useBudgets();
+  const { budgets, setBudget, deleteBudget, loading: budgetsLoading } = useBudgets();
   const [limitOpen, setLimitOpen] = useState(false);
 
   const limit = budgets.find((b) => b.timeFrame === 'monthly')?.amount || 0;
@@ -87,6 +87,10 @@ export const Home = () => {
 
   const saveLimit = (value) => {
     Promise.resolve(setBudget('monthly', value)).catch(() => toast.error('Could not save the limit. Try again.'));
+  };
+
+  const removeLimit = () => {
+    Promise.resolve(deleteBudget('monthly')).catch(() => toast.error('Could not remove the limit. Try again.'));
   };
 
   return (
@@ -184,7 +188,9 @@ export const Home = () => {
         </section>
       )}
 
-      {limitOpen && <LimitSheet current={limit} onSave={saveLimit} onClose={() => setLimitOpen(false)} />}
+      <Link to="/insights" className="text-center text-[13px] font-bold text-brand-ink">Charts and budgets ›</Link>
+
+      {limitOpen && <LimitSheet current={limit} onSave={saveLimit} onRemove={removeLimit} onClose={() => setLimitOpen(false)} />}
     </div>
   );
 };

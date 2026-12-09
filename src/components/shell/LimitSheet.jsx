@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { cleanAmount, formatInr } from '../../lib/quickAdd';
 
 // Set or change the monthly limit. Mounted only while open.
-export const LimitSheet = ({ current, onSave, onClose }) => {
+export const LimitSheet = ({ current, onSave, onRemove, onClose }) => {
   const [amount, setAmount] = useState(current ? String(current) : '');
   const value = Math.round(parseFloat(amount));
   const valid = Number.isFinite(value) && value > 0;
@@ -52,6 +52,11 @@ export const LimitSheet = ({ current, onSave, onClose }) => {
         <button type="submit" disabled={!valid} className="mt-5 h-14 w-full rounded-2xl bg-brand text-base font-bold text-white transition-opacity disabled:opacity-40 dark:text-app">
           {valid ? `Set limit · ${formatInr(value)}` : 'Set limit'}
         </button>
+        {current > 0 && onRemove && (
+          <button type="button" onClick={() => { onRemove(); onClose(); }} className="mt-2 h-12 w-full text-sm font-bold text-money-out">
+            Remove limit
+          </button>
+        )}
       </form>
     </div>
   );

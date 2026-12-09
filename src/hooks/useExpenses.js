@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { db } from '../firebase/config';
-import { collection, onSnapshot, addDoc, updateDoc, doc, query, where, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, setDoc, updateDoc, doc, query, where, deleteDoc } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { toast } from '../lib/toast';
 
@@ -189,7 +189,20 @@ export const useExpenses = () => {
     await deleteDoc(doc(db, 'expenses', id));
   };
 
-  return { expenses, loading, addExpense, deleteExpense };
+  // Edit an entry in place (userId is never touched, so the security rules still hold).
+  const updateExpense = async (id, patch) => {
+    if (!currentUser) throw new Error("Not logged in");
+    await updateDoc(doc(db, 'expenses', id), patch);
+  };
+
+  // Undo a delete: write the same document back under its old id.
+  const restoreExpense = async (entry) => {
+    if (!currentUser) throw new Error("Not logged in");
+    const { id, ...data } = entry;
+    await setDoc(doc(db, 'expenses', id), { ...data, userId: currentUser.uid });
+  };
+
+  return { expenses, loading, addExpense, deleteExpense, updateExpense, restoreExpense };
 };
 
 export const useBudgets = () => {
@@ -239,7 +252,13 @@ export const useBudgets = () => {
     }
   };
 
-  return { budgets, setBudget, loading };
+  const deleteBudget = async (timeFrame) => {
+    if (!currentUser) return;
+    const existing = budgets.find(b => b.timeFrame === timeFrame);
+    if (existing) await deleteDoc(doc(db, 'budgets', existing.id));
+  };
+
+  return { budgets, setBudget, deleteBudget, loading };
 };
 
 // ── Income Sources hook (mirrors useCategories) ────────────────────────────────
@@ -367,5 +386,16 @@ export const useIncomes = () => {
     await deleteDoc(doc(db, 'incomes', id));
   };
 
-  return { incomes, loading, addIncome, deleteIncome };
+  const updateIncome = async (id, patch) => {
+    if (!currentUser) throw new Error('Not logged in');
+    await updateDoc(doc(db, 'incomes', id), patch);
+  };
+
+  const restoreIncome = async (entry) => {
+    if (!currentUser) throw new Error('Not logged in');
+    const { id, ...data } = entry;
+    await setDoc(doc(db, 'incomes', id), { ...data, userId: currentUser.uid });
+  };
+
+  return { incomes, loading, addIncome, deleteIncome, updateIncome, restoreIncome };
 };

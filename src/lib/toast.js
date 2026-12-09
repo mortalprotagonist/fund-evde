@@ -3,15 +3,16 @@
 const listeners = new Set();
 let nextId = 1;
 
-const emit = (message, kind, duration) => {
-  const t = { id: nextId++, message, kind, duration };
+const emit = (message, kind, duration, action) => {
+  const t = { id: nextId++, message, kind, duration, action };
   listeners.forEach(fn => fn(t));
   return t.id;
 };
 
 export const toast = {
-  info: (message, duration = 3500) => emit(message, 'info', duration),
-  success: (message, duration = 3000) => emit(message, 'success', duration),
+  // `action` is optional: { label, onClick }, rendered as a button (used for Undo).
+  info: (message, duration = 3500, action) => emit(message, 'info', duration, action),
+  success: (message, duration = 3000, action) => emit(message, 'success', duration, action),
   error: (message, duration = 5000) => emit(message, 'error', duration),
 };
 

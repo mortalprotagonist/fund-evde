@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Plus } from 'lucide-react';
+import { X, Plus, Trash2 } from 'lucide-react';
 import { useCategories, useIncomeSources } from '../../hooks/useExpenses';
 import { toast } from '../../lib/toast';
 import {
@@ -41,23 +41,31 @@ const Label = ({ children }) => (
   <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-muted">{children}</div>
 );
 
-const Sheet = ({ preset, onClose, expenses, people, onAddExpense, onAddIncome, onAddDebt }) => {
+const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, onAddIncome, onAddDebt, onUpdateEntry, onDeleteEntry }) => {
   const { categories, addCategory } = useCategories();
   const { incomeSources, addIncomeSource } = useIncomeSources();
 
-  const [kind, setKind] = useState('expense');
-  const [amount, setAmount] = useState(preset?.amount != null ? String(preset.amount) : '');
-  const [categoryId, setCategoryId] = useState(preset?.categoryId ?? null);   // null = not touched, use the most used
-  const [sourceId, setSourceId] = useState(null);
+  const editDate = editing ? localDateStr(new Date(editing.date)) : null;
+  const [kind, setKind] = useState(editing ? editing.kind : 'expense');
+  const [amount, setAmount] = useState(editing ? String(editing.amount) : preset?.amount != null ? String(preset.amount) : '');
+  const [categoryId, setCategoryId] = useState(editing?.kind === 'expense' ? editing.refId : (preset?.categoryId ?? null));   // null = not touched, use the most used
+  const [sourceId, setSourceId] = useState(editing?.kind === 'income' ? editing.refId : null);
   const [personId, setPersonId] = useState(null);
   const [debtType, setDebtType] = useState('lend');
   const [adding, setAdding] = useState(false);          // typing a new category / source / person
   const [newName, setNewName] = useState('');
-  const [dateMode, setDateMode] = useState('today');
-  const [customDate, setCustomDate] = useState(localDateStr());
-  const [note, setNote] = useState(preset?.note ?? '');
-  const [payment, setPayment] = useState(() => preset?.paymentMethod ?? readPayment());
-  const [showMore, setShowMore] = useState(false);
+  const [dateMode, setDateMode] = useState(() => {
+    if (!editing) return 'today';
+    const now = new Date();
+    if (editDate === localDateStr(now)) return 'today';
+    if (editDate === localDateStr(addDays(now, -1))) return 'yesterday';
+    if (editDate === localDateStr(addDays(now, 1))) return 'tomorrow';
+    return 'custom';
+  });
+  const [customDate, setCustomDate] = useState(editDate || localDateStr());
+  const [note, setNote] = useState(editing ? editing.note : (preset?.note ?? ''));
+  const [payment, setPayment] = useState(() => (editing ? editing.paymentMethod : (preset?.paymentMethod ?? readPayment())));
+  const [showMore, setShowMore] = useState(Boolean(editing && (editing.note || editing.paymentMethod !== 'In Hand')));
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -104,10 +112,10 @@ const Sheet = ({ preset, onClose, expenses, people, onAddExpense, onAddIncome, o
   const submit = async (e) => {
     e.preventDefault();
     if (!canSave) return;
-    const date = dateStrToISO(dateStr);
+    const date = editing && dateStr === editDate ? editing.date : dateStrToISO(dateStr);
     const trimmedNote = note.trim();
     try {
-      localStorage.setItem(PAY_KEY, payment);
+      if (!editing) localStorage.setItem(PAY_KEY, payment);
     } catch { /* private mode: ignore */ }
 
     // Only creating a new category/source needs a round trip for its id; everything else
@@ -120,8 +128,9 @@ const Sheet = ({ preset, onClose, expenses, people, onAddExpense, onAddIncome, o
       } else {
         const c = categories.find((x) => x.id === id); name = c?.name || ''; colorHex = c?.colorHex;
       }
-      Promise.resolve(onAddExpense({ amount: value, note: trimmedNote, categoryId: id, categoryName: name, colorHex, paymentMethod: payment, date })).catch(fail);
-      toast.success(`Saved ${formatInr(value)} to ${name}`);
+      const payload = { amount: value, note: trimmedNote, categoryId: id, categoryName: name, colorHex, paymentMethod: payment, date };
+      Promise.resolve(editing ? onUpdateEntry(editing, payload) : onAddExpense(payload)).catch(fail);
+      toast.success(editing ? 'Changes saved' : `Saved ${formatInr(value)} to ${name}`);
     } else if (kind === 'income') {
       let id = selectedSource; let name; let colorHex;
       if (id === 'new') {
@@ -130,8 +139,9 @@ const Sheet = ({ preset, onClose, expenses, people, onAddExpense, onAddIncome, o
       } else {
         const s = incomeSources.find((x) => x.id === id); name = s?.name || ''; colorHex = s?.colorHex;
       }
-      Promise.resolve(onAddIncome({ amount: value, note: trimmedNote, sourceId: id, sourceName: name, colorHex, paymentMethod: payment, date })).catch(fail);
-      toast.success(`Saved ${formatInr(value)} from ${name}`);
+      const payload = { amount: value, note: trimmedNote, sourceId: id, sourceName: name, colorHex, paymentMethod: payment, date };
+      Promise.resolve(editing ? onUpdateEntry(editing, payload) : onAddIncome(payload)).catch(fail);
+      toast.success(editing ? 'Changes saved' : `Saved ${formatInr(value)} from ${name}`);
     } else {
       const person = people.find((p) => p.id === selectedPerson);
       Promise.resolve(onAddDebt({
@@ -145,7 +155,7 @@ const Sheet = ({ preset, onClose, expenses, people, onAddExpense, onAddIncome, o
   };
 
   const accent = kind === 'income' || (kind === 'debt' && debtType === 'lend') ? 'bg-money-in' : kind === 'debt' ? 'bg-money-out' : 'bg-brand';
-  const saveLabel = kind === 'expense' ? 'Save expense' : kind === 'income' ? 'Save money in' : 'Save entry';
+  const saveLabel = editing ? 'Save changes' : kind === 'expense' ? 'Save expense' : kind === 'income' ? 'Save money in' : 'Save entry';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center" onClick={onClose}>
@@ -158,6 +168,9 @@ const Sheet = ({ preset, onClose, expenses, people, onAddExpense, onAddIncome, o
         className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-t-3xl bg-surface text-ink shadow-2xl sm:rounded-3xl"
       >
         <div className="flex items-center gap-2 px-5 pt-5">
+          {editing ? (
+            <h2 className="flex-1 pl-1 text-lg font-bold">{editing.kind === 'expense' ? 'Edit expense' : 'Edit money in'}</h2>
+          ) : (
           <div role="tablist" aria-label="Entry type" className="flex flex-1 gap-1 rounded-2xl bg-app p-1">
             {KINDS.map((k) => (
               <button
@@ -172,6 +185,7 @@ const Sheet = ({ preset, onClose, expenses, people, onAddExpense, onAddIncome, o
               </button>
             ))}
           </div>
+          )}
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-app">
             <X size={20} />
           </button>
@@ -192,7 +206,7 @@ const Sheet = ({ preset, onClose, expenses, people, onAddExpense, onAddIncome, o
             />
           </div>
 
-          {kind === 'expense' && repeats.length > 0 && amount === '' && (
+          {!editing && kind === 'expense' && repeats.length > 0 && amount === '' && (
             <>
               <Label>Log it again</Label>
               <div className="flex flex-wrap gap-2">
@@ -307,11 +321,21 @@ const Sheet = ({ preset, onClose, expenses, people, onAddExpense, onAddIncome, o
           )}
         </div>
 
-        <div className="border-t border-line px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
+        <div className="flex gap-3 border-t border-line px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
+          {editing && (
+            <button
+              type="button"
+              onClick={() => { onDeleteEntry(editing); onClose(); }}
+              aria-label="Delete entry"
+              className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl border border-line text-money-out"
+            >
+              <Trash2 size={20} />
+            </button>
+          )}
           <button
             type="submit"
             disabled={!canSave}
-            className={`h-14 w-full rounded-2xl text-base font-bold text-white transition-opacity disabled:opacity-40 dark:text-app ${accent}`}
+            className={`h-14 flex-1 rounded-2xl text-base font-bold text-white transition-opacity disabled:opacity-40 dark:text-app ${accent}`}
           >
             {saveLabel}{canSave ? ` · ${formatInr(value)}` : ''}
           </button>

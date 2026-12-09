@@ -16,7 +16,7 @@
 
 ## 1. What the app does
 
-Two tools in one app, now reached from the bottom tabs (Home = expenses, People = debts):
+Two tools in one app, reached from the bottom tabs (Home = this month at a glance, Activity = every entry, People = debts; Plan and Insights are still being built):
 
 1. **Expense tracker** – log expenses and income ("credits"), organise by category/source, set weekly/monthly/yearly budgets, see period totals, category breakdown (pie chart), savings rate, history, and export CSV.
 2. **Debt tracker** – track money lent to / borrowed from people ("who owes whom"). Each person has a running balance, a transaction history, and a "settle up" flow.
@@ -83,13 +83,16 @@ There is **no backend server, no API routes and no environment variables**; all 
     ├── lib/exportCsv.js        # exportExpenseCSV / exportDebtCSV
     ├── lib/quickAdd.js         # Pure helpers: local dates, usage sorting, recentRepeats, amount cleaning
     ├── lib/homeStats.js        # Pure: homeStats (spent/left/over, streak, week bars, upcoming), recentEntries, greeting
-    ├── components/shell/       # AppShell (layout), BottomNav, QuickAdd (add sheet), LimitSheet, AccountMenu, AppHeader
+    ├── lib/activity.js         # Pure: periodWindow, toEntries, filterEntries, groupByDay, summarize, filterOptions
+    ├── components/shell/       # AppShell (layout), BottomNav, QuickAdd (add AND edit sheet), LimitSheet, AccountMenu, AppHeader
+    ├── components/activity/    # PeriodBar, FiltersSheet, EntryRow (swipe actions)
     ├── pages/
     │   ├── Login.jsx           # Sign in / sign up toggle
     │   ├── Home.jsx            # New Home: hero (3 states), Log it again, Coming up, Recent
-    │   ├── Activity.jsx        # TEMPORARY: header + the full old ExpenseView until step 4
+    │   ├── Activity.jsx        # Period control, filters, day groups, paging, edit, swipe, undo
+    │   ├── Insights.jsx        # TEMPORARY: the old ExpenseView (charts, weekly/yearly budgets, categories) until step 7
     │   ├── People.jsx          # Debt summary and people list
-    │   ├── ComingSoon.jsx      # Placeholder for Activity, Plan, Insights tabs
+    │   ├── ComingSoon.jsx      # Placeholder for the Plan tab
     │   └── PersonDetail.jsx    # One person's balance + history + settle/delete
     └── components/
         ├── ExpenseTracker/
@@ -226,6 +229,9 @@ Auth user (uid) ──< people ──< transactions
 - **In-app** (`useNotifications`, pure & memoised): daily reminder after 19:00 if nothing logged today; budget ≥ 80 % (warning) / ≥ 100 % (danger); logging streak ≥ 3 days. Randomised messages. `NotificationBanner` lets the user dismiss each one per day (`localStorage`).
 - **Push** (`NotificationPrompt` → `lib/oneSignal.js`): user opts in → browser permission → OneSignal init (lazy) → `Notifications.requestPermission` + `PushSubscription.optIn`. Pushes themselves are sent from the OneSignal dashboard; nothing in this repo sends them.
 
+### 7.7 CSV export
+The download button in the header exports **expenses** (grouped by year) on Home or **debt transactions** on People (`lib/exportCsv.js`). Generated client-side with `Blob`.
+
 ### 7.8 Home (step 3)
 `Home.jsx` reads `useExpenses`, `useIncomes` and `useBudgets`, and calls `homeStats()` (`lib/homeStats.js`). The hero state is **derived, not stored**: a **monthly budget** document means a limit exists.
 - no monthly budget → **track**: "Spent in <month>", 7-day bars, comparison with the same days last month
@@ -233,8 +239,8 @@ Auth user (uid) ──< people ──< transactions
 - spent > limit → **over**: "₹X over", calm dark-red card, reset date
 "Spent" counts only entries dated up to now. Entries dated later are "Coming up" (first two shown). "Log it again" shows the most repeated category + amount pairs (last 60 entries); tapping one opens `QuickAdd` pre-filled (`openAdd(preset)` via the outlet context). The streak is consecutive days with an entry, counting back from today or yesterday. "Set a monthly limit" and "Edit limit" use `LimitSheet` → `setBudget('monthly', n)`. The avatar opens `AccountMenu` (dark mode, export, log out). The calendar month is used; a custom month start day is not built yet.
 
-### 7.7 CSV export
-The download button in the header exports **expenses** (grouped by year) on Home or **debt transactions** on People (`lib/exportCsv.js`). Generated client-side with `Blob`.
+### 7.9 Activity (step 4)
+`Activity.jsx` merges expenses and money in (`toEntries`) and shows one period at a time: Week (Mon–Sun), Month, Year or a Custom from/to range, with previous/next arrows. `FiltersSheet` filters by type, category or source, payment method, amount range and sort order (active filters show as removable chips; the sheet's button shows the live match count). Entries are grouped by day with a daily total (or one flat list when sorted by amount). Only 30 rows show at first; "Show 30 more" reveals more, and paging resets when the period or filters change. Tap a row to edit it (same `QuickAdd` sheet in edit mode, with a delete button); swipe a row left for Edit / Delete. **Delete is instant with a 6-second Undo toast** that writes the same document back under its old id (`restoreExpense` / `restoreIncome`). Debt (lend/borrow) transactions are not shown here; they live under People.
 
 ---
 
@@ -321,7 +327,7 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 - Category deletion still leaves expenses pointing at a removed category (they keep the copied name and colour).
 - Money is stored as floating-point numbers; consider integer paise.
 - Dates are ISO strings in the user's local timezone context; consider Firestore `Timestamp` and an indexed `date` field with `orderBy`/range queries (needed once data grows, since all documents are currently downloaded).
-- Expenses/incomes cannot be edited (add/delete only); budgets can.
+- Expenses and income can be edited in place from Activity (`updateExpense` / `updateIncome`). Delete is a hard delete with a short Undo; a 30-day Trash comes in step 5.
 
 **Security**
 - `firestore.rules` is in the repo but **not yet deployed or emulator-tested**; deploy with the Firebase CLI and consider App Check (see [§8](#8-security-model)).
@@ -341,6 +347,13 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 ## 13. Changelog
 
 Newest first. Add an entry for every meaningful change.
+
+### 2026-12-10: Phase 1 step 4, Activity screen
+- New `Activity` tab (see §7.9): period control, filters sheet, removable filter chips, day groups with totals, "Show 30 more" paging, tap to edit, swipe Edit/Delete, Undo toast.
+- `QuickAdd` has an **edit mode** (`editing` prop): the same sheet, kind fixed, prefilled, Save changes and a delete button. Editing keeps the original timestamp when the day is unchanged.
+- Hooks: `updateExpense`, `restoreExpense`, `updateIncome`, `restoreIncome` (undo writes the document back under its old id), and `deleteBudget`. `lib/toast.js` / `Toaster` support an action button (used for Undo).
+- The old full expense view moved from Activity to **`/insights`** (`Insights.jsx`) so charts and weekly/yearly budgets stay reachable; Home links to it ("Charts and budgets"). Step 7 replaces it.
+- `LimitSheet` has **Remove limit** (Home returns to the "Spent" state).
 
 ### 2026-12-10: Phase 1 step 3, new Home
 - `Home.jsx` rewritten: greeting, hero card in three states (track / limit / over, derived from the monthly budget), "Log it again" chips that open the add sheet pre-filled, Coming up (future-dated entries), Recent (expenses and money in), account menu. See §7.8.

@@ -23,12 +23,20 @@ export const Toaster = () => {
       role="status"
       aria-live="polite"
     >
-      {items.map(({ id, message, kind }) => {
+      {items.map(({ id, message, kind, action }) => {
         const { Icon, cls } = STYLES[kind] || STYLES.info;
         return (
           <div key={id} className={`pointer-events-auto flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg ${cls}`}>
             <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span className="flex-1">{message}</span>
+            {action && (
+              <button
+                onClick={() => { action.onClick(); setItems(prev => prev.filter(x => x.id !== id)); }}
+                className="rounded-lg px-2 py-1 text-sm font-extrabold underline underline-offset-2"
+              >
+                {action.label}
+              </button>
+            )}
             <button
               onClick={() => setItems(prev => prev.filter(x => x.id !== id))}
               aria-label="Dismiss"
