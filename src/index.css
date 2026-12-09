@@ -3,6 +3,49 @@
 @import "tailwindcss";
 
 @variant dark (&:where(.dark, .dark *));
+
+/* ---- Fund Evde design tokens (from the UI/UX redesign draft) ----
+   Usage: bg-brand, text-money-out, border-line, bg-surface ... */
+@theme {
+  --color-brand: #4f46e5;
+  --color-brand-ink: #3730a3;
+  --color-brand-soft: #eef0ff;
+  --color-hero: #312e81;
+  --color-gold: #f5b83d;
+  --color-money-in: #047857;
+  --color-money-out: #be123c;
+  --color-app: #f5f6fb;
+  --color-surface: #ffffff;
+  --color-line: #e5e7f0;
+  --color-ink: #0f1222;
+  --color-muted: #5b6178;
+  --color-cat-transit: #4f46e5;
+  --color-cat-recharge: #0e7490;
+  --color-cat-amber: #b45309;
+  --color-cat-pink: #be185d;
+  --color-cat-slate: #475569;
+}
+
+/* Dark-mode values for the same tokens (swap by adding the `dark` class on <html>) */
+.dark {
+  --color-brand: #818cf8;
+  --color-brand-ink: #c7caf8;
+  --color-brand-soft: #232850;
+  --color-hero: #3c38a6;
+  --color-money-in: #34d399;
+  --color-money-out: #fb7185;
+  --color-app: #0b0d14;
+  --color-surface: #151926;
+  --color-line: #262c3f;
+  --color-ink: #edeff7;
+  --color-muted: #a1a9bf;
+  --color-cat-transit: #818cf8;
+  --color-cat-recharge: #22d3ee;
+  --color-cat-amber: #fbbf24;
+  --color-cat-pink: #f472b6;
+  --color-cat-slate: #94a3b8;
+}
+
 @layer base {
   body {
     -webkit-font-smoothing: antialiased;

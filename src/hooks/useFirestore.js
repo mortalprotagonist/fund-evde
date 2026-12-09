@@ -1,17 +1,18 @@
 import { useState, useEffect } from 'react';
 import { db } from '../firebase/config';
-import { collection, onSnapshot, addDoc, updateDoc, doc, query, where, deleteDoc, getDocs } from 'firebase/firestore';
+import {
+  collection, onSnapshot, addDoc, doc, query, where,
+  deleteDoc, getDocs, writeBatch, increment,
+} from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
+import { toast } from '../lib/toast';
 
-const isMock = !db.app.options.projectId || db.app.options.projectId === "YOUR_PROJECT_ID";
+// Effect of a debt transaction on a person's balance:
+// "lend" = they owe you more (+), "owe" = you owe them more (-).
+const signedAmount = (type, amount) => (type === 'lend' ? amount : -amount);
 
-let localPeople = JSON.parse(localStorage.getItem('people')) || [];
-let localTransactions = JSON.parse(localStorage.getItem('transactions')) || [];
-
-const saveLocal = () => {
-  localStorage.setItem('people', JSON.stringify(localPeople));
-  localStorage.setItem('transactions', JSON.stringify(localTransactions));
-}
+// Firestore allows 500 writes per batch; stay well under it.
+const BATCH_LIMIT = 400;
 
 export const usePeople = () => {
   const { currentUser } = useAuth();
@@ -20,60 +21,53 @@ export const usePeople = () => {
 
   useEffect(() => {
     if (!currentUser) return;
-
-    if (isMock) {
-      setPeople([...localPeople.filter(p => !p.userId || p.userId === currentUser.uid)]);
-      setLoading(false);
-      return;
-    }
     const q = query(collection(db, 'people'), where('userId', '==', currentUser.uid));
-    const unsub = onSnapshot(q, (snap) => {
-      setPeople(snap.docs.map(d => ({id: d.id, ...d.data()})));
-      setLoading(false);
-    });
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setPeople(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        setLoading(false);
+      },
+      (err) => {
+        console.error('people listener failed', err);
+        toast.error('Could not load people. Check your connection.');
+        setLoading(false);
+      }
+    );
     return () => unsub();
   }, [currentUser]);
 
   const addPerson = async (personData) => {
-    if (!currentUser) throw new Error("Not logged in");
-    if (isMock) {
-      const newPerson = { id: Date.now().toString(), totalBalance: 0, userId: currentUser.uid, ...personData };
-      localPeople.push(newPerson);
-      saveLocal();
-      setPeople([...localPeople.filter(p => !p.userId || p.userId === currentUser.uid)]);
-      return newPerson.id;
-    }
-    const docRef = await addDoc(collection(db, 'people'), { ...personData, totalBalance: 0, userId: currentUser.uid });
+    if (!currentUser) throw new Error('Not logged in');
+    const docRef = await addDoc(collection(db, 'people'), {
+      ...personData,
+      totalBalance: 0,
+      userId: currentUser.uid,
+    });
     return docRef.id;
   };
 
-  const updatePersonBalance = async (id, newBalance) => {
-    if (isMock) {
-      const p = localPeople.find(x => x.id === id);
-      if (p) p.totalBalance = newBalance;
-      saveLocal();
-      setPeople([...localPeople.filter(p => !p.userId || p.userId === currentUser.uid)]);
-      return;
-    }
-    await updateDoc(doc(db, 'people', id), { totalBalance: newBalance });
-  };
-
+  // Deletes the person's transactions first (in batches), then the person.
+  // If something fails midway the person still exists, so the user can retry
+  // and no orphaned transactions are left behind.
   const deletePerson = async (id) => {
-    if (isMock) {
-      localPeople = localPeople.filter(p => p.id !== id);
-      localTransactions = localTransactions.filter(t => t.personId !== id);
-      saveLocal();
-      setPeople([...localPeople.filter(p => !p.userId || p.userId === currentUser.uid)]);
-      return;
+    if (!currentUser) throw new Error('Not logged in');
+    const q = query(
+      collection(db, 'transactions'),
+      where('userId', '==', currentUser.uid),
+      where('personId', '==', id)
+    );
+    const snap = await getDocs(q);
+    const refs = snap.docs.map(d => d.ref);
+    for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      refs.slice(i, i + BATCH_LIMIT).forEach(r => batch.delete(r));
+      await batch.commit();
     }
     await deleteDoc(doc(db, 'people', id));
-    // Prune orphaned transactions
-    const q = query(collection(db, 'transactions'), where('personId', '==', id));
-    const snap = await getDocs(q);
-    snap.forEach(d => deleteDoc(d.ref));
   };
 
-  return { people, loading, addPerson, updatePersonBalance, deletePerson };
+  return { people, loading, addPerson, deletePerson };
 };
 
 export const useTransactions = (personId) => {
@@ -83,61 +77,57 @@ export const useTransactions = (personId) => {
 
   useEffect(() => {
     if (!currentUser) return;
-    if (isMock) {
-      const filtered = localTransactions.filter(t => (!t.userId || t.userId === currentUser.uid) && (!personId || t.personId === personId));
-      filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
-      setTransactions([...filtered]);
-      setLoading(false);
-      return;
-    }
     let qRef = collection(db, 'transactions');
     if (personId) {
-      // Omitting orderBy natively to avoid composite index limits, sort on client!
+      // No orderBy on purpose (avoids composite indexes); sorted on the client below.
       qRef = query(qRef, where('userId', '==', currentUser.uid), where('personId', '==', personId));
     } else {
       qRef = query(qRef, where('userId', '==', currentUser.uid));
     }
-    const unsub = onSnapshot(qRef, (snap) => {
-      const docsData = snap.docs.map(d => ({id: d.id, ...d.data()}));
-      docsData.sort((a, b) => new Date(b.date) - new Date(a.date));
-      setTransactions(docsData);
-      setLoading(false);
-    });
+    const unsub = onSnapshot(
+      qRef,
+      (snap) => {
+        const docsData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        docsData.sort((a, b) => new Date(b.date) - new Date(a.date));
+        setTransactions(docsData);
+        setLoading(false);
+      },
+      (err) => {
+        console.error('transactions listener failed', err);
+        toast.error('Could not load transactions. Check your connection.');
+        setLoading(false);
+      }
+    );
     return () => unsub();
   }, [personId, currentUser]);
 
-  const addTransaction = async (txData) => {
-    if (!currentUser) throw new Error("Not logged in");
-    const txDate = txData.date || new Date().toISOString();
-    if (isMock) {
-      const newTx = { id: Date.now().toString(), userId: currentUser.uid, ...txData, date: txDate };
-      localTransactions.push(newTx);
-      saveLocal();
-      
-      const filtered = localTransactions.filter(t => (!t.userId || t.userId === currentUser.uid) && (!personId || t.personId === personId));
-      filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
-      setTransactions([...filtered]);
-      
-      return newTx.id;
-    }
-    const docRef = await addDoc(collection(db, 'transactions'), { ...txData, userId: currentUser.uid, date: txDate });
-    return docRef.id;
+  // Writes the transaction AND updates the person's balance in one atomic batch,
+  // using increment() so two devices (or a double tap) cannot corrupt the balance.
+  const recordTransaction = async ({ personId: pid, type, amount, note, date }) => {
+    if (!currentUser) throw new Error('Not logged in');
+    const batch = writeBatch(db);
+    const txRef = doc(collection(db, 'transactions'));
+    batch.set(txRef, {
+      personId: pid,
+      type,
+      amount,
+      note: note || '',
+      date: date || new Date().toISOString(),
+      userId: currentUser.uid,
+    });
+    batch.update(doc(db, 'people', pid), { totalBalance: increment(signedAmount(type, amount)) });
+    await batch.commit();
+    return txRef.id;
   };
 
-  const deleteTransaction = async (txId) => {
-    if (!currentUser) throw new Error("Not logged in");
-    if (isMock) {
-      localTransactions = localTransactions.filter(t => t.id !== txId);
-      saveLocal();
-
-      const filtered = localTransactions.filter(t => (!t.userId || t.userId === currentUser.uid) && (!personId || t.personId === personId));
-      filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
-      setTransactions([...filtered]);
-      
-      return;
-    }
-    await deleteDoc(doc(db, 'transactions', txId));
+  // Deletes a transaction and reverses its effect on the balance, atomically.
+  const removeTransaction = async (tx) => {
+    if (!currentUser) throw new Error('Not logged in');
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'transactions', tx.id));
+    batch.update(doc(db, 'people', tx.personId), { totalBalance: increment(-signedAmount(tx.type, tx.amount)) });
+    await batch.commit();
   };
 
-  return { transactions, loading, addTransaction, deleteTransaction };
+  return { transactions, loading, recordTransaction, removeTransaction };
 };

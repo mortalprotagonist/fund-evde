@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { db } from '../firebase/config';
 import { collection, onSnapshot, addDoc, updateDoc, doc, query, where, deleteDoc } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
+import { toast } from '../lib/toast';
 
 const isMock = !db.app.options.projectId || db.app.options.projectId === "YOUR_PROJECT_ID";
 
@@ -103,7 +104,7 @@ export const useCategories = () => {
     if (!currentUser) throw new Error("Not logged in");
     // Prevent deleting default virtual categories if they haven't been pushed to DB (id starts with default-)
     if (id.startsWith('default-')) {
-      alert("Cannot delete built-in default categories.");
+      toast.info("Built-in categories cannot be deleted");
       return; 
     }
     
@@ -295,7 +296,7 @@ export const useIncomeSources = () => {
 
   const deleteIncomeSource = async (id) => {
     if (!currentUser) throw new Error('Not logged in');
-    if (id.startsWith('isrc-default-')) { alert('Cannot delete built-in default sources.'); return; }
+    if (id.startsWith('isrc-default-')) { toast.info('Built-in sources cannot be deleted'); return; }
     if (isMock) {
       localIncomeSources = localIncomeSources.filter(s => s.id !== id);
       saveLocalIncome();

@@ -10,11 +10,12 @@ import { ThemeToggle } from '../components/ThemeToggle';
 import { usePeople, useTransactions } from '../hooks/useFirestore';
 import { useExpenses, useIncomes } from '../hooks/useExpenses';
 import { useAuth } from '../context/AuthContext';
+import { toast } from '../lib/toast';
 
 export const Dashboard = () => {
   const { currentUser, logout } = useAuth();
-  const { people, loading: peopleLoading, addPerson, updatePersonBalance } = usePeople();
-  const { transactions, addTransaction } = useTransactions();
+  const { people, loading: peopleLoading, addPerson } = usePeople();
+  const { transactions, recordTransaction } = useTransactions();
   const { addExpense, expenses } = useExpenses();
   const { addIncome } = useIncomes();
   const [isModalOpen,        setIsModalOpen]        = useState(false);
@@ -25,7 +26,7 @@ export const Dashboard = () => {
 
   // Export debt (lend/borrow) transactions
   const generateDebtCSV = () => {
-    if (!transactions || !transactions.length) return alert('No debt transactions to export!');
+    if (!transactions || !transactions.length) return toast.info('No debt transactions to export yet');
     const headers = ['Date', 'Type', 'Amount', 'Person', 'Note'];
     const rows = transactions.map(tx => {
       const person = people.find(p => p.id === tx.personId);
@@ -45,7 +46,7 @@ export const Dashboard = () => {
 
   // Export ALL expenses grouped by year — one year section per block
   const generateExpenseCSV = () => {
-    if (!expenses || !expenses.length) return alert('No expenses to export!');
+    if (!expenses || !expenses.length) return toast.info('No expenses to export yet');
     const byYear = {};
     [...expenses]
       .sort((a, b) => new Date(a.date) - new Date(b.date))
@@ -80,28 +81,18 @@ export const Dashboard = () => {
   const totalOwed = Math.abs(people.filter(p => p.totalBalance < 0).reduce((acc, p) => acc + p.totalBalance, 0));
 
   const handleAddTransaction = async (data) => {
-    let finalPersonId = data.personId;
-    let currentBalance = 0;
+    const personId = data.personId === 'new'
+      ? await addPerson({ name: data.newPersonName })
+      : data.personId;
 
-    if (data.personId === 'new') {
-      finalPersonId = await addPerson({ name: data.newPersonName });
-    } else {
-      const person = people.find(p => p.id === data.personId);
-      currentBalance = person ? person.totalBalance : 0;
-    }
-
-    // Save transaction
-    await addTransaction({
-      personId: finalPersonId,
+    // One atomic write: the transaction and the person's balance change together.
+    await recordTransaction({
+      personId,
       amount: data.amount,
       type: data.type,
       note: data.note,
       date: data.date,
     });
-
-    // Update person total balance
-    const change = data.type === 'lend' ? data.amount : -data.amount;
-    await updatePersonBalance(finalPersonId, currentBalance + change);
   };
 
   const handleAddExpense = async (data) => { await addExpense(data); };

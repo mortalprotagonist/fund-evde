@@ -79,6 +79,7 @@ There is **no backend server, no API routes and no environment variables**; all 
     │   │                       #   useIncomeSources, useBudgets (expense tracker)
     │   └── useNotifications.js # derives in-app notification messages (pure/memoised)
     ├── lib/oneSignal.js        # OneSignal init / permission / subscribe helpers
+    ├── lib/toast.js            # Event-based toast API: toast.info/success/error(...)
     ├── pages/
     │   ├── Login.jsx           # Sign in / sign up toggle
     │   ├── Dashboard.jsx       # Header, tab switch, debt list, FAB, CSV export
@@ -91,7 +92,8 @@ There is **no backend server, no API routes and no environment variables**; all 
         ├── TransactionForm.jsx # Add lend/borrow transaction modal
         ├── SettleModal.jsx     # Record a repayment
         ├── PersonRow.jsx, HistoryItem.jsx, StatCard.jsx, ThemeToggle.jsx
-        └── NotificationBanner.jsx, NotificationPrompt.jsx
+        ├── NotificationBanner.jsx, NotificationPrompt.jsx
+        └── Toaster.jsx         # Renders toasts (mounted once in App.jsx)
 ```
 
 ---
@@ -123,7 +125,7 @@ Key architectural facts:
 No Redux/Zustand. State = React `useState` inside hooks + `AuthContext`. Page-level UI state (modals, active tab, period, selected category) is local `useState`. Light persistence in `localStorage` (see [§10](#10-local-storage-keys)).
 
 ### Dead code to know about
-Every hook has an `isMock` branch (localStorage "database") used only if Firebase `projectId` is missing or `"YOUR_PROJECT_ID"`. Since `projectId` is set, **`isMock` is always false in production**. Safe to remove in a future cleanup.
+`useExpenses.js` still has `isMock` branches (localStorage "database") used only if Firebase `projectId` is missing. Since `projectId` is set, **`isMock` is always false in production**. The mock branches were already removed from `useFirestore.js` (debt tracker); remove the rest in a future cleanup.
 
 ---
 
@@ -183,9 +185,9 @@ Auth user (uid) ──< people ──< transactions
 ```
 
 ### Integrity rules implemented in code (not by the database)
-- Adding a lend/borrow transaction → write transaction, then `updatePersonBalance(current ± amount)`.
-- Deleting a transaction → delete it, then reverse its effect on `totalBalance`.
-- Deleting a person → delete person, then query & delete its `transactions`.
+- Adding a lend/borrow transaction → `recordTransaction()`: one atomic `writeBatch` that creates the transaction **and** applies `increment(±amount)` to `people.totalBalance`.
+- Deleting a transaction → `removeTransaction(tx)`: one atomic batch that deletes it and applies the reverse `increment`.
+- Deleting a person → `deletePerson(id)`: deletes that person's `transactions` (filtered by `userId` + `personId`, in batches of 400), then the person. A failure midway leaves the person in place so it can be retried.
 - Deleting a category → delete category only; its expenses remain (they keep the copied name/colour).
 
 ---
@@ -211,7 +213,7 @@ Auth user (uid) ──< people ──< transactions
 
 ### 7.5 Debt flow
 1. Debt Tracker tab → **+** → `TransactionForm` (lend/borrow, person or new, amount, date, note).
-2. `Dashboard.handleAddTransaction`: create person if new → `addTransaction` → `updatePersonBalance`.
+2. `Dashboard.handleAddTransaction`: create person if new → `recordTransaction` (atomic transaction + balance update).
 3. Dashboard shows net balance, total lent, total owed, and a `PersonRow` list → tap → `/person/:id`.
 4. `PersonDetail`: balance, history (`HistoryItem`), **Settle** (`SettleModal` creates an opposite-sign "repayment" transaction), WhatsApp reminder button, delete transaction / delete person (confirmation modals).
 
@@ -226,7 +228,9 @@ Dashboard download button exports **expenses** (grouped by year) or **debt trans
 
 ## 8. Security model
 
-**Honest status:** the repository contains **no `firestore.rules` and no `firebase.json`**. Rules are managed in the Firebase console and **cannot be verified from the code**. *The first thing to do in any security review is open Firebase Console → Firestore → Rules and compare with the baseline below.*
+> **Update:** `firestore.rules` and `firebase.json` are now in the repo (owner-only rules for the 7 collections, everything else denied). **They are not deployed yet and have not been tested against the emulator.** Test in the Firebase console Rules Playground, then deploy with `firebase deploy --only firestore:rules --project fund-evde`.
+
+**Honest status:** what is actually enforced in production is whatever is deployed in the Firebase console, which **cannot be verified from the code**. *The first thing to do in any security review is open Firebase Console → Firestore → Rules and compare with `firestore.rules` in the repo.*
 
 What the code relies on:
 - Every read query filters by `where('userId','==',uid)`; every write sets `userId` from `currentUser.uid`.
@@ -252,7 +256,7 @@ service cloud.firestore {
   }
 }
 ```
-Caveat found during review: `usePeople().deletePerson` queries `transactions` by `personId` **without** a `userId` filter. Under owner-only rules that query is rejected. Add `where('userId','==',uid)` to it before deploying strict rules.
+The earlier caveat (`deletePerson` queried `transactions` without a `userId` filter, which strict rules would reject) is fixed.
 
 Other security notes: no email verification, no password reset, no rate limiting beyond Firebase defaults, no Firebase App Check.
 
@@ -300,18 +304,18 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 ## 12. Known issues, risks & roadmap
 
 **Correctness / data**
-- `people.totalBalance` is a client-side read-modify-write. Two devices or a double-tap can corrupt it. Prefer `increment()` inside a `writeBatch`, or derive the balance from transactions.
-- `deletePerson`, category deletion and multi-step writes are not atomic/batched; failures can leave orphans.
+- ~~`people.totalBalance` read-modify-write~~ fixed: the balance now changes with `increment()` inside the same batch as the transaction. Balances that were already corrupted are not repaired; a one-off recompute from transactions can be added.
+- Category deletion still leaves expenses pointing at a removed category (they keep the copied name and colour).
 - Money is stored as floating-point numbers; consider integer paise.
 - Dates are ISO strings in the user's local timezone context; consider Firestore `Timestamp` and an indexed `date` field with `orderBy`/range queries (needed once data grows, since all documents are currently downloaded).
 - Expenses/incomes cannot be edited (add/delete only); budgets can.
 
 **Security**
-- Rules not in repo → add `firestore.rules` + `firebase.json`, deploy with Firebase CLI, consider App Check (see [§8](#8-security-model)).
+- `firestore.rules` is in the repo but **not yet deployed or emulator-tested**; deploy with the Firebase CLI and consider App Check (see [§8](#8-security-model)).
 - No email verification / password reset / Google sign-in.
 
 **UX / quality**
-- Native `alert()` for errors; replace with toasts.
+- ~~Native `alert()`~~ replaced with toasts (`src/lib/toast.js`).
 - `SettleModal` and some modals lack dark-mode styling; the Login screen is light-only.
 - Single 1.08 MB JS bundle; `oneSignal.js` is both statically and dynamically imported; add route-level `lazy()` splitting.
 - No tests, no CI lint step, README is the Vite template.
@@ -324,6 +328,15 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 ## 13. Changelog
 
 Newest first. Add an entry for every meaningful change.
+
+### 2026-12-10: Phase 0 foundation (no visible redesign yet)
+- **Debt writes are atomic:** `recordTransaction` / `removeTransaction` in `useFirestore.js` replace the `addTransaction` + `updatePersonBalance` pairs. `Dashboard.jsx` and `PersonDetail.jsx` updated. `usePeople` no longer exposes `updatePersonBalance`.
+- **`deletePerson`** now filters by `userId`, deletes in batches, and removes the person last.
+- **Listeners** in the debt hooks report errors with a toast instead of failing silently.
+- **Toasts:** `src/lib/toast.js` + `src/components/Toaster.jsx`; all `alert()` calls replaced.
+- **Design tokens** added to `src/index.css` (`bg-brand`, `text-money-out`, `border-line`, ... with dark values) from the redesign draft.
+- **Security:** added `firestore.rules` and `firebase.json` (not deployed, not emulator-tested).
+- Removed the dead `isMock` branches from `useFirestore.js`.
 
 ### 2026-12-09: PWA fix, logo, documentation
 - **Logo/brand:** new "F + gold coin" mark (`public/logo.svg`), shown on Login and Dashboard header; `favicon.svg` replaced (was empty).

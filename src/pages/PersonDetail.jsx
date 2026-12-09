@@ -5,12 +5,13 @@ import { usePeople, useTransactions } from '../hooks/useFirestore';
 import { HistoryItem } from '../components/HistoryItem';
 import { SettleModal } from '../components/SettleModal';
 import { TransactionForm } from '../components/TransactionForm';
+import { toast } from '../lib/toast';
 
 export const PersonDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { people, loading: peopleLoading, updatePersonBalance, deletePerson } = usePeople();
-  const { transactions, loading, addTransaction, deleteTransaction } = useTransactions(id);
+  const { people, loading: peopleLoading, deletePerson } = usePeople();
+  const { transactions, loading, recordTransaction, removeTransaction } = useTransactions(id);
   const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isTransactionFormOpen, setIsTransactionFormOpen] = useState(false);
@@ -21,21 +22,17 @@ export const PersonDetail = () => {
       await deletePerson(person.id);
       navigate('/', { replace: true });
     } catch (err) {
-      alert("Failed to delete person: " + err.message);
+      toast.error("Could not delete person: " + err.message);
     }
   };
 
   const executeDeleteTransaction = async () => {
     if (!transactionToDelete) return;
     try {
-      await deleteTransaction(transactionToDelete.id);
-      // Revert the totalBalance effect. If we lent +, so we -, if we borrowed -, so we +.
-      const txAmount = transactionToDelete.amount;
-      const change = transactionToDelete.type === 'lend' ? -txAmount : txAmount;
-      await updatePersonBalance(id, person.totalBalance + change);
+      await removeTransaction(transactionToDelete);
       setTransactionToDelete(null);
     } catch (err) {
-      alert("Failed to delete transaction: " + err.message);
+      toast.error("Could not delete transaction: " + err.message);
     }
   };
 
@@ -67,31 +64,24 @@ export const PersonDetail = () => {
   const absBalance = Math.abs(person.totalBalance);
 
   const handleSettleSubmit = async (data) => {
-    // Save transaction
-    await addTransaction({
+    await recordTransaction({
       personId: id,
       amount: data.amount,
       type: data.type,
       note: data.note || 'Settle / Partial Payment',
       date: data.date,
     });
-
-    // Update person total balance
-    const change = data.type === 'lend' ? data.amount : -data.amount;
-    await updatePersonBalance(id, person.totalBalance + change);
     setIsSettleModalOpen(false);
   };
 
   const handleQuickAddSubmit = async (data) => {
-    await addTransaction({
+    await recordTransaction({
       personId: id,
       amount: data.amount,
       type: data.type,
       note: data.note,
       date: data.date,
     });
-    const change = data.type === 'lend' ? data.amount : -data.amount;
-    await updatePersonBalance(id, person.totalBalance + change);
     setIsTransactionFormOpen(false);
   };
 
