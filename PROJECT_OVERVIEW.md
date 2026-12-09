@@ -81,7 +81,8 @@ There is **no backend server, no API routes and no environment variables**; all 
     ├── lib/oneSignal.js        # OneSignal init / permission / subscribe helpers
     ├── lib/toast.js            # Event-based toast API: toast.info/success/error(...)
     ├── lib/exportCsv.js        # exportExpenseCSV / exportDebtCSV
-    ├── components/shell/       # AppShell (layout, add flow), BottomNav, AddSheet, AppHeader
+    ├── lib/quickAdd.js         # Pure helpers: local dates, usage sorting, recentRepeats, amount cleaning
+    ├── components/shell/       # AppShell (layout), BottomNav, QuickAdd (the add sheet), AppHeader
     ├── pages/
     │   ├── Login.jsx           # Sign in / sign up toggle
     │   ├── Home.jsx            # Header + existing ExpenseView (replaced by new Home in step 3)
@@ -90,10 +91,8 @@ There is **no backend server, no API routes and no environment variables**; all 
     │   └── PersonDetail.jsx    # One person's balance + history + settle/delete
     └── components/
         ├── ExpenseTracker/
-        │   ├── ExpenseView.jsx # Main expense UI (period nav, charts, history, budget)
-        │   ├── ExpenseForm.jsx # Add-expense modal
-        │   └── IncomeForm.jsx  # Add-income ("credit") modal
-        ├── TransactionForm.jsx # Add lend/borrow transaction modal
+        │   └── ExpenseView.jsx # Main expense UI (period nav, charts, history, budget)
+        ├── TransactionForm.jsx # Lend/borrow modal, still used on PersonDetail
         ├── SettleModal.jsx     # Record a repayment
         ├── PersonRow.jsx, HistoryItem.jsx, StatCard.jsx, ThemeToggle.jsx
         ├── NotificationBanner.jsx, NotificationPrompt.jsx
@@ -207,16 +206,16 @@ Auth user (uid) ──< people ──< transactions
 `Login` form → `registerWithEmail` or `loginWithEmail` → on success `navigate('/')`. No Firestore write happens at sign-up.
 
 ### 7.3 Logging an expense (typical flow)
-1. Any tab → tap the centre **+** in the bottom bar → **Expense** (`AddSheet` opens `ExpenseForm`).
-2. `ExpenseForm` (amount, date, category or "new", note) → if "new", `addCategory` first (random colour).
-3. `onSubmit` → `addExpense` → `addDoc('expenses', {..., userId, date})`.
+1. Any tab → tap the centre **+** in the bottom bar → `QuickAdd` opens on **Expense** (amount field focused).
+2. Type the amount, tap a category chip (most used first, or "Log it again" for a repeated entry), choose Today / Yesterday / Pick date, optionally add a note and payment method, **Save**. A new category is created first (random colour).
+3. `onAddExpense` → `addExpense` → `addDoc('expenses', {..., userId, date})`. The write is not awaited, so saving works offline; failures show a toast.
 4. `onSnapshot` fires → `useExpenses` state updates → `ExpenseView` re-aggregates (`useMemo`) → totals, pie chart, history, budget bar and notifications update instantly. If offline, the write is queued in Firestore's local cache and synced later.
 
 ### 7.4 Viewing a period
 `ExpenseView` holds `periodType` (weekly/monthly/yearly) and `periodOffset` (0 = current, −1 = previous…). `getPeriodWindow()` computes `{start,end,label}` (weeks are Mon→Sun). Expenses and incomes inside the window are summed; savings = income − expenses; savings rate = net / income; category percentages are relative to the budget if set, else to the total.
 
 ### 7.5 Debt flow
-1. **+** → **Lend or borrow** → `TransactionForm` (lend/borrow, person or new, amount, date, note).
+1. **+** → **Lend / Owe** tab in `QuickAdd` (I lent / I owe, person chip or new, amount, date, note). `PersonDetail` still uses `TransactionForm`.
 2. `AppShell.handleAddDebt`: create person if new → `recordTransaction` (atomic transaction + balance update).
 3. The People tab (`People.jsx`) shows net balance, total lent, total owed, and a `PersonRow` list → tap → `/person/:id`.
 4. `PersonDetail`: balance, history (`HistoryItem`), **Settle** (`SettleModal` creates an opposite-sign "repayment" transaction), WhatsApp reminder button, delete transaction / delete person (confirmation modals).
@@ -333,8 +332,15 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 
 Newest first. Add an entry for every meaningful change.
 
+### 2026-12-10: Phase 1 step 2, quick-add sheet
+- New `QuickAdd` sheet (amount-first, one screen with Expense / Money in / Lend-Owe tabs) replaces the add chooser and the `ExpenseForm` and `IncomeForm` modals (deleted). Chips for categories (sorted by use), sources and people; Today / Yesterday / Pick date; note and payment method behind one link; "Log it again" chips for the most repeated entries; last payment method remembered.
+- Dates now use the local calendar day (`lib/quickAdd.js`). The old forms used the UTC date, so entries logged between 00:00 and 05:30 IST were dated the previous day. Past dates are stored at local noon. Future dates are blocked.
+- Entries are saved without awaiting Firestore, so adding works offline.
+- Lost for now: deleting categories and income sources from inside the add form (categories can still be deleted in `ExpenseView`; income sources have no delete UI until settings, step 8).
+- `TransactionForm` stays for `PersonDetail`.
+
 ### 2026-12-10: Phase 1 step 1, bottom-tab shell
-- New `AppShell` layout wraps all signed-in routes: bottom tabs Home, Activity, +, People, Plan, and a temporary add chooser (Expense / Money in / Lend or borrow) that opens the existing forms.
+- New `AppShell` layout wraps all signed-in routes: bottom tabs Home, Activity, +, People, Plan, and a temporary add chooser (replaced in step 2).
 - Routes: `/` Home (existing expense view), `/people` debts, `/person/:id` (People tab stays highlighted), `/activity`, `/plan`, `/insights` (placeholders).
 - `Dashboard.jsx` removed; its header, CSV export and debt list moved to `AppHeader`, `lib/exportCsv.js`, `Home.jsx`, `People.jsx`. No data or hook changes.
 - Not done yet: desktop sidebar, People tab hidden by usage mode (needs onboarding, step 8).
