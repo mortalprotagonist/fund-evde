@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { InstallButton } from '../components/InstallButton';
 
 export const Login = () => {
   const { loginWithEmail, registerWithEmail } = useAuth();
@@ -90,6 +91,8 @@ export const Login = () => {
             {isLogin ? "Sign Up" : "Log In"}
           </button>
         </p>
+
+        <InstallButton className="mx-auto mt-5 flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold text-gray-500 hover:text-indigo-600">Install the app</InstallButton>
       </div>
     </div>
   );

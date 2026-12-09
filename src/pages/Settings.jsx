@@ -5,6 +5,7 @@ import { EmailAuthProvider, deleteUser, reauthenticateWithCredential, sendPasswo
 import { auth } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { InstallButton } from '../components/InstallButton';
 import { ManageList } from '../components/settings/ManageList';
 import { LimitSheet } from '../components/shell/LimitSheet';
 import { useBudgets, useCategories, useIncomeSources, useExpenses, useIncomes } from '../hooks/useExpenses';
@@ -102,6 +103,7 @@ export const Settings = () => {
           <span className="text-sm font-semibold text-ink">Export expenses (CSV)</span>
           <button type="button" onClick={() => exportExpenseCSV(expenses)} className="h-10 rounded-xl border border-line px-3 text-xs font-bold text-brand-ink">Download</button>
         </Row>
+        <InstallButton className="flex min-h-12 w-full items-center gap-2 text-sm font-semibold text-brand-ink">Install the app on this device</InstallButton>
         {incomes.length > 0 && <p className="text-xs text-muted">{expenses.length} expenses and {incomes.length} money-in entries are saved.</p>}
       </Card>
 

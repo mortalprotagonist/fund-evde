@@ -79,6 +79,7 @@ There is **no backend server, no API routes and no environment variables**; all 
     │   │                       #   useIncomeSources, useBudgets (expense tracker)
     │   ├── useSettings.js      # per-person preferences doc (lendBorrow, hideAmounts, usage)
     │   └── useNotifications.js # derives in-app notification messages (pure/memoised)
+    ├── lib/install.js          # Install-app support: catches `beforeinstallprompt`, iOS detection, useInstall()
     ├── lib/oneSignal.js        # OneSignal init / permission / subscribe helpers
     ├── lib/toast.js            # Event-based toast API: toast.info/success/error(...)
     ├── lib/exportCsv.js        # exportExpenseCSV / exportDebtCSV
@@ -103,6 +104,7 @@ There is **no backend server, no API routes and no environment variables**; all 
     └── components/
         ├── ThemeToggle.jsx
         ├── NotificationBanner.jsx, NotificationPrompt.jsx
+        ├── InstallButton.jsx, InstallCard.jsx   # Install the app (Login, Home card, Settings)
         └── Toaster.jsx         # Renders toasts (mounted once in App.jsx)
 ```
 
@@ -329,6 +331,7 @@ Other security notes: no email verification, no rate limiting beyond Firebase de
 | `theme` | `light` / `dark` (ThemeToggle toggles the `dark` class on `<html>`) |
 | `fundEvde_notifPromptDismissed` | user dismissed the push opt-in card |
 | `fundEvde_dismissedNotifs` | per-day dismissed in-app notification ids |
+| `fundEvde_installSnoozeUntil` | timestamp until which the Home install card stays hidden |
 | `fundEvde_lastPayment` | last payment method chosen in the quick-add sheet |
 | `people`, `transactions`, `expenses`, `categories`, `budgets`, `incomes`, `incomeSources` | **only** used by the dead `isMock` mode |
 
@@ -380,6 +383,9 @@ Newest first. Add an entry for every meaningful change.
 
 ### 2026-12-10: Insights moved into Activity
 - Insights is no longer a separate page: Activity has a **List | Insights** switch and both views share the period control. `/insights` redirects to `/activity?view=charts`. The bottom bar highlights Activity for it (Home no longer does). `pages/Insights.jsx` became `components/activity/InsightsView.jsx` (body only).
+
+### 2026-12-10: Install the app
+- `lib/install.js` keeps the browser's `beforeinstallprompt` event (imported from `main.jsx` so it is not missed) and detects iOS. `InstallButton` installs directly on Chrome/Edge/Android and opens Add to Home Screen steps on iPhone/iPad; it renders nothing when already installed or unsupported. Shown as a quiet link on the Login page, a dismissible card on Home after the first entry (snoozed 14 days, `fundEvde_installSnoozeUntil`), and an entry in Settings > Account.
 
 ### 2026-12-10: Phase 1 step 8b, onboarding, preferences, banners
 - Bottom bar: Plan tab hidden (placeholder). People on: Home, Activity, +, People, Settings. People off: Home, +, Activity. `BottomNav` takes `showPeople`.

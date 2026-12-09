@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
 import { NotificationBanner } from '../components/NotificationBanner';
 import { NotificationPrompt } from '../components/NotificationPrompt';
+import { InstallCard } from '../components/InstallCard';
 import { useExpenses, useIncomes, useBudgets } from '../hooks/useExpenses';
 import { AccountMenu } from '../components/shell/AccountMenu';
 import { LimitSheet } from '../components/shell/LimitSheet';
@@ -128,6 +129,7 @@ export const Home = () => {
         </div>
       </header>
 
+      <InstallCard show={ready && expenses.length > 0} />
       <NotificationPrompt />
       <NotificationBanner notifications={banners} />
 
