@@ -54,7 +54,9 @@ export const AppShell = () => {
   setAmountsHidden(settings.hideAmounts);
 
   return (
-    <div className="min-h-screen bg-app text-ink">
+    <div className="relative isolate min-h-screen bg-app text-ink">
+      {/* A soft indigo glow behind the top of every screen: gives the plain background some warmth. Decorative only. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.16),transparent_70%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(129,140,248,0.14),transparent_70%)]" />
       <Outlet key={settings.hideAmounts ? 'hidden' : 'shown'} context={{ openAdd, settings, saveSettings }} />
       <BottomNav onAdd={() => openAdd()} showPeople={settings.lendBorrow} />
       {isNew && currentUser && <Onboarding onDone={finishOnboarding} />}

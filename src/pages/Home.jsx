@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
 import { NotificationBanner } from '../components/NotificationBanner';
@@ -25,7 +25,8 @@ const SectionHead = ({ title, to }) => (
 
 const Hero = ({ s, onEditLimit, onOpen }) => {
   const over = s.state === 'over';
-  const wrap = 'cursor-pointer rounded-[28px] px-5 pb-[18px] pt-5 text-white';
+  const wrap = 'relative cursor-pointer rounded-[28px] px-5 pb-[18px] pt-5 text-white shadow-xl shadow-indigo-900/20 transition-transform active:scale-[0.99]';
+  const chevron = <ChevronRight size={20} aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40" />;
   const open = {
     role: 'link',
     tabIndex: 0,
@@ -54,6 +55,7 @@ const Hero = ({ s, onEditLimit, onOpen }) => {
           ))}
         </div>
         <div className={`mt-2.5 text-[13px] ${muted}`}>{compare}</div>
+        {chevron}
       </section>
     );
   }
@@ -75,6 +77,7 @@ const Hero = ({ s, onEditLimit, onOpen }) => {
         <span>{over ? `Resets on ${s.resetLabel}` : `${s.daysLeft} ${s.daysLeft === 1 ? 'day' : 'days'} left`}</span>
       </div>
       <button type="button" onClick={(e) => { e.stopPropagation(); onEditLimit(); }} className={`mt-2 text-xs font-bold underline underline-offset-2 ${muted}`}>Edit limit</button>
+      {chevron}
     </section>
   );
 };

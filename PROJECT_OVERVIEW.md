@@ -386,7 +386,7 @@ Newest first. Add an entry for every meaningful change.
 
 ### 2026-12-10: Theme and login polish
 - New `lib/theme.js` plus an inline script in `index.html`: the theme is applied before first paint. With no saved choice the phone's light/dark setting is followed (and tracked live); choosing in the menu or Settings saves `theme`. The browser bar colour (`theme-color`) follows the theme. Fixes a bug where the `dark` class was only applied once the toggle had been drawn.
-- Page background is the `bg-app` token (a little darker, `#eff1f8`) so white cards stand out; `body` uses the tokens too. Login page rewritten with the tokens (dark mode works, bigger touch targets, autocomplete hints).
+- Page background is the `bg-app` token (`#f5f6fb`, the original value; a darker tint was tried and dropped as it looked flat); `body` uses the tokens too. A soft indigo radial glow sits behind the top of every screen (`AppShell`, `Login`), the Home hero has a shadow and a chevron showing it is tappable. Login page rewritten with the tokens (dark mode works, bigger touch targets, autocomplete hints).
 
 ### 2026-12-10: Install the app
 - `lib/install.js` keeps the browser's `beforeinstallprompt` event (imported from `main.jsx` so it is not missed) and detects iOS. `InstallButton` installs directly on Chrome/Edge/Android and opens Add to Home Screen steps on iPhone/iPad; it renders nothing when already installed or unsupported. Shown as a quiet link on the Login page, a dismissible card on Home after the first entry (snoozed 14 days, `fundEvde_installSnoozeUntil`), and an entry in Settings > Account.

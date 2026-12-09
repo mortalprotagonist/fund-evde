@@ -37,7 +37,8 @@ export const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-app px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[max(3rem,env(safe-area-inset-top))] text-ink">
+    <div className="relative isolate min-h-screen bg-app px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[max(3rem,env(safe-area-inset-top))] text-ink">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-80 bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.2),transparent_70%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(129,140,248,0.16),transparent_70%)]" />
       <div className="mx-auto flex max-w-sm flex-col">
         <img src="/logo.svg" alt="Fund Evde logo" className="mx-auto h-20 w-20 rounded-[22px] shadow-lg shadow-brand/20" />
         <h1 className="mt-5 text-center text-[28px] font-extrabold tracking-tight">Fund Evde</h1>
