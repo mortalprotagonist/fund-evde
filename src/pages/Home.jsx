@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
 import { NotificationBanner } from '../components/NotificationBanner';
@@ -21,9 +21,15 @@ const SectionHead = ({ title, to }) => (
   </div>
 );
 
-const Hero = ({ s, onEditLimit }) => {
+const Hero = ({ s, onEditLimit, onOpen }) => {
   const over = s.state === 'over';
-  const wrap = 'rounded-[28px] px-5 pb-[18px] pt-5 text-white';
+  const wrap = 'cursor-pointer rounded-[28px] px-5 pb-[18px] pt-5 text-white';
+  const open = {
+    role: 'link',
+    tabIndex: 0,
+    onClick: onOpen,
+    onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(); } },
+  };
   const muted = over ? 'text-rose-200' : 'text-indigo-200';
   const badge = 'rounded-[10px] bg-white/15 px-2.5 py-1 text-xs font-bold';
   const maxDay = Math.max(...s.week, 1);
@@ -34,7 +40,7 @@ const Hero = ({ s, onEditLimit }) => {
       ? `${formatInr(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'} than by this day in ${s.prevMonthName}`
       : `${s.count} ${s.count === 1 ? 'entry' : 'entries'} this month`;
     return (
-      <section className={`${wrap} bg-hero`} aria-label="Spent this month">
+      <section {...open} className={`${wrap} bg-hero`} aria-label="Spent this month. Open insights">
         <div className="flex items-center justify-between">
           <span className={`text-[13px] font-semibold ${muted}`}>Spent in {s.monthName}</span>
           {s.streak >= 2 && <span className={badge}>{s.streak}-day streak</span>}
@@ -51,7 +57,7 @@ const Hero = ({ s, onEditLimit }) => {
   }
 
   return (
-    <section className={`${wrap} ${over ? '' : 'bg-hero'}`} style={over ? { backgroundColor: '#7F1D3A' } : undefined} aria-label={over ? 'Over your limit' : 'Left to spend'}>
+    <section {...open} className={`${wrap} ${over ? '' : 'bg-hero'}`} style={over ? { backgroundColor: '#7F1D3A' } : undefined} aria-label={over ? 'Over your limit. Open insights' : 'Left to spend. Open insights'}>
       <div className="flex items-center justify-between">
         <span className={`text-[13px] font-semibold ${muted}`}>{over ? `Over your ${s.monthName} limit` : `Left to spend in ${s.monthName}`}</span>
         {over
@@ -66,7 +72,7 @@ const Hero = ({ s, onEditLimit }) => {
         <span>{over ? `Spent ${formatInr(s.spent)}` : `About ${formatInr(s.perDay)} a day`}</span>
         <span>{over ? `Resets on ${s.resetLabel}` : `${s.daysLeft} ${s.daysLeft === 1 ? 'day' : 'days'} left`}</span>
       </div>
-      <button type="button" onClick={onEditLimit} className={`mt-2 text-xs font-bold underline underline-offset-2 ${muted}`}>Edit limit</button>
+      <button type="button" onClick={(e) => { e.stopPropagation(); onEditLimit(); }} className={`mt-2 text-xs font-bold underline underline-offset-2 ${muted}`}>Edit limit</button>
     </section>
   );
 };
@@ -78,6 +84,7 @@ export const Home = () => {
   const { incomes } = useIncomes();
   const { budgets, setBudget, deleteBudget, loading: budgetsLoading } = useBudgets();
   const [limitOpen, setLimitOpen] = useState(false);
+  const navigate = useNavigate();
   const { notifications } = useNotifications({ expenses, budgets, timeFrame: 'monthly' });
   // The hero already shows limit progress calmly, so only the daily reminder and streak banners are kept.
   const banners = useMemo(() => notifications.filter((n) => n.type === 'reminder' || n.type === 'success'), [notifications]);
@@ -113,7 +120,7 @@ export const Home = () => {
       <NotificationBanner notifications={banners} />
 
       {ready
-        ? <Hero s={stats} onEditLimit={() => setLimitOpen(true)} />
+        ? <Hero s={stats} onEditLimit={() => setLimitOpen(true)} onOpen={() => navigate('/activity?view=charts')} />
         : <div className="h-[196px] animate-pulse rounded-[28px] bg-line" aria-hidden="true" />}
 
       {ready && expenses.length === 0 && incomes.length === 0 && (
@@ -196,8 +203,6 @@ export const Home = () => {
           ))}
         </section>
       )}
-
-      <Link to="/activity?view=charts" className="text-center text-[13px] font-bold text-brand-ink">Insights ›</Link>
 
       {limitOpen && <LimitSheet current={limit} onSave={saveLimit} onRemove={removeLimit} onClose={() => setLimitOpen(false)} />}
     </div>
