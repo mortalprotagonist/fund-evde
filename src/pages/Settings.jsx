@@ -6,6 +6,7 @@ import { auth } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { InstallButton } from '../components/InstallButton';
+import { Switch } from '../components/Switch';
 import { ManageList } from '../components/settings/ManageList';
 import { LimitSheet } from '../components/shell/LimitSheet';
 import { useBudgets, useCategories, useIncomeSources, useExpenses, useIncomes } from '../hooks/useExpenses';
@@ -15,19 +16,6 @@ import { deleteAllUserData, clearLocalData } from '../lib/accountData';
 import { toast } from '../lib/toast';
 
 const Row = ({ children }) => <div className="flex min-h-12 items-center justify-between gap-3">{children}</div>;
-const Switch = ({ checked, onChange, label }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-label={label}
-    onClick={() => onChange(!checked)}
-    className={`relative h-7 w-12 flex-none rounded-full transition-colors ${checked ? 'bg-brand' : 'bg-line'}`}
-  >
-    <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`} />
-  </button>
-);
-
 const Card = ({ title, children }) => (
   <section aria-label={title} className="rounded-2xl border border-line bg-surface p-4">
     <h2 className="text-[15px] font-bold text-ink">{title}</h2>

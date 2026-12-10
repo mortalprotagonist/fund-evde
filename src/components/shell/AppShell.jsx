@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Outlet } from 'react-router-dom';
 import { BottomNav } from './BottomNav';
@@ -7,6 +7,7 @@ import { Onboarding } from './Onboarding';
 import { usePeople, useTransactions } from '../../hooks/useFirestore';
 import { useExpenses, useIncomes, useBudgets } from '../../hooks/useExpenses';
 import { useSettings } from '../../hooks/useSettings';
+import { useRecurring } from '../../hooks/useRecurring';
 import { setAmountsHidden } from '../../lib/quickAdd';
 import { toast } from '../../lib/toast';
 
@@ -15,14 +16,30 @@ export const AppShell = () => {
   const { currentUser } = useAuth();
   const { people, addPerson, loading: peopleLoading } = usePeople();
   const { recordTransaction } = useTransactions();
-  const { expenses, addExpense, loading: expensesLoading } = useExpenses();
+  const { expenses, trashed, addExpense, loading: expensesLoading } = useExpenses();
   const { incomes, addIncome, loading: incomesLoading } = useIncomes();
   const { budgets, setBudget, loading: budgetsLoading } = useBudgets();
   const { settings, exists, loading: settingsLoading, saveSettings } = useSettings();
+  const { rules, loading: rulesLoading, advance, runDue } = useRecurring();
+  const ranDue = useRef(false);
   const [onboardingDone, setOnboardingDone] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [preset, setPreset] = useState(null);
   const openAdd = (p = null) => { setPreset(p); setAddOpen(true); };
+
+  // Bills set to "add automatically" turn into expenses once, when the app opens after they came due.
+  useEffect(() => {
+    if (ranDue.current || rulesLoading || expensesLoading) return;
+    ranDue.current = true;
+    runDue(new Set([...expenses, ...(trashed || [])].map((e) => e.id)));
+  }, [rulesLoading, expensesLoading, expenses, trashed, runDue]);
+
+  // An expense saved from a bill's Paid button also moves that bill to its next due date.
+  const handleAddExpense = (data) => {
+    const rule = data.recurringId ? rules.find((r) => r.id === data.recurringId) : null;
+    if (rule) Promise.resolve(advance(rule)).catch(() => toast.error('Saved, but could not update the bill. Check Plan.'));
+    return addExpense(data);
+  };
 
   const handleAddDebt = async (data) => {
     const personId = data.personId === 'new'
@@ -66,7 +83,7 @@ export const AppShell = () => {
         onClose={() => setAddOpen(false)}
         expenses={expenses}
         people={people}
-        onAddExpense={addExpense}
+        onAddExpense={handleAddExpense}
         onAddIncome={addIncome}
         onAddDebt={handleAddDebt}
         showDebt={settings.lendBorrow}

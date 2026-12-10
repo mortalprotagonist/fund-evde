@@ -1,16 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
-import { ChevronRight, Eye, EyeOff } from 'lucide-react';
+import { ChevronRight, Eye, EyeOff, Repeat } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
 import { NotificationBanner } from '../components/NotificationBanner';
 import { NotificationPrompt } from '../components/NotificationPrompt';
 import { InstallCard } from '../components/InstallCard';
+import { useRecurring } from '../hooks/useRecurring';
+import { dueLabel, dueSoon } from '../lib/recurring';
 import { useExpenses, useIncomes, useBudgets } from '../hooks/useExpenses';
 import { AccountMenu } from '../components/shell/AccountMenu';
 import { LimitSheet } from '../components/shell/LimitSheet';
 import { homeStats, recentEntries, greeting } from '../lib/homeStats';
-import { recentRepeats, formatInr } from '../lib/quickAdd';
+import { recentRepeats, formatInr, localDateStr } from '../lib/quickAdd';
 import { exportExpenseCSV } from '../lib/exportCsv';
 import { toast } from '../lib/toast';
 
@@ -90,6 +92,8 @@ export const Home = () => {
   const { budgets, setBudget, deleteBudget, loading: budgetsLoading } = useBudgets();
   const [limitOpen, setLimitOpen] = useState(false);
   const navigate = useNavigate();
+  const { rules } = useRecurring();
+  const billsDue = useMemo(() => dueSoon(rules, localDateStr(), 3), [rules]);
   const { notifications } = useNotifications({ expenses, budgets, timeFrame: 'monthly' });
   // The hero already shows limit progress calmly, so only the daily reminder and streak banners are kept.
   const banners = useMemo(() => notifications.filter((n) => n.type === 'reminder' || n.type === 'success'), [notifications]);
@@ -144,6 +148,17 @@ export const Home = () => {
         <p className="rounded-2xl border border-dashed border-line bg-surface p-4 text-center text-sm text-muted">
           Nothing here yet. Tap <b className="text-ink">+</b> to log your first expense. It takes about five seconds.
         </p>
+      )}
+
+      {billsDue.length > 0 && (
+        <Link to="/plan" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3.5">
+          <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-xl ${dueLabel(billsDue[0].nextDate).tone === 'late' ? 'bg-money-out/10 text-money-out' : 'bg-brand-soft text-brand-ink'}`}><Repeat size={18} aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold text-ink">{billsDue[0].name} · {formatInr(billsDue[0].amount)}</span>
+            <span className="block text-xs text-muted">{dueLabel(billsDue[0].nextDate).text}{billsDue.length > 1 ? ` · and ${billsDue.length - 1} more` : ''}</span>
+          </span>
+          <ChevronRight size={18} className="text-muted" aria-hidden="true" />
+        </Link>
       )}
 
       {repeats.length > 0 && (

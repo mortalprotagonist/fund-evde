@@ -3,11 +3,10 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { Home } from './pages/Home';
 import { Activity } from './pages/Activity';
 import { People } from './pages/People';
-import { ComingSoon } from './pages/ComingSoon';
 import { Settings } from './pages/Settings';
 import { Trash } from './pages/Trash';
+import { Plan } from './pages/Plan';
 import { AppShell } from './components/shell/AppShell';
-import { Layers } from 'lucide-react';
 import { PersonDetail } from './pages/PersonDetail';
 import { Login } from './pages/Login';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -31,7 +30,7 @@ function App() {
             <Route path="/activity" element={<Activity />} />
             <Route path="/people" element={<People />} />
             <Route path="/person/:id" element={<PersonDetail />} />
-            <Route path="/plan" element={<ComingSoon icon={Layers} title="Plan" body="Budgets, accounts and upcoming bills are coming soon." />} />
+            <Route path="/plan" element={<Plan />} />
             <Route path="/insights" element={<Navigate to="/activity?view=charts" replace />} />
             <Route path="/trash" element={<Trash />} />
             <Route path="/settings" element={<Settings />} />

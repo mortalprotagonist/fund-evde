@@ -10,11 +10,11 @@ service cloud.firestore {
     // Every collection the app uses is owner-only. Anything else is denied.
     match /{col}/{id} {
       allow read, delete: if col in ['people', 'transactions', 'expenses', 'incomes',
-                                      'categories', 'incomeSources', 'budgets', 'settings'] && owns();
+                                      'categories', 'incomeSources', 'budgets', 'settings', 'recurring'] && owns();
       allow create:       if col in ['people', 'transactions', 'expenses', 'incomes',
-                                      'categories', 'incomeSources', 'budgets', 'settings'] && creates();
+                                      'categories', 'incomeSources', 'budgets', 'settings', 'recurring'] && creates();
       allow update:       if col in ['people', 'transactions', 'expenses', 'incomes',
-                                      'categories', 'incomeSources', 'budgets', 'settings'] && owns() && keepsOwner();
+                                      'categories', 'incomeSources', 'budgets', 'settings', 'recurring'] && owns() && keepsOwner();
     }
   }
 }

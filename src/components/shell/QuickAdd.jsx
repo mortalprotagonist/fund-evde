@@ -128,7 +128,7 @@ const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, 
       } else {
         const c = categories.find((x) => x.id === id); name = c?.name || ''; colorHex = c?.colorHex;
       }
-      const payload = { amount: value, note: trimmedNote, categoryId: id, categoryName: name, colorHex, paymentMethod: payment, date };
+      const payload = { amount: value, note: trimmedNote, categoryId: id, categoryName: name, colorHex, paymentMethod: payment, date, ...(!editing && preset?.recurringId ? { recurringId: preset.recurringId } : {}) };
       Promise.resolve(editing ? onUpdateEntry(editing, payload) : onAddExpense(payload)).catch(fail);
       toast.success(editing ? 'Changes saved' : `Saved ${formatInr(value)} to ${name}`);
     } else if (kind === 'income') {

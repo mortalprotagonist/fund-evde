@@ -16,7 +16,7 @@
 
 ## 1. What the app does
 
-Two tools in one app, reached from the bottom tabs (Home = this month at a glance, Activity = every entry as a List or as Insights charts, People = debts, Settings; the Plan tab is hidden until Phase 2):
+Two tools in one app, reached from the bottom tabs (Home = this month at a glance, Activity = every entry as a List or as Insights charts, People = debts, Plan = recurring bills; Settings opens from the menu or the last tab slot when People is off):
 
 1. **Expense tracker** – log expenses and income ("credits"), organise by category/source, set a monthly limit, see any period (week, month, year, custom) in Activity and Insights (category donut, bars, comparison with the previous period), and export CSV.
 2. **Debt tracker** – track money lent to / borrowed from people ("who owes whom"). Each person has a running balance, a transaction history, and a "settle up" flow.
@@ -77,8 +77,10 @@ There is **no backend server, no API routes and no environment variables**; all 
     │   ├── useFirestore.js     # usePeople, useTransactions  (debt tracker)
     │   ├── useExpenses.js      # useExpenses, useIncomes, useCategories,
     │   │                       #   useIncomeSources, useBudgets (expense tracker)
+    │   ├── useRecurring.js     # recurring bills: rules, advance on Paid, auto-add when due
     │   ├── useSettings.js      # per-person preferences doc (lendBorrow, hideAmounts, usage)
     │   └── useNotifications.js # derives in-app notification messages (pure/memoised)
+    ├── lib/recurring.js        # Pure: nextOccurrence, dueOccurrences, dueLabel, dueSoon, totalDue (recurring bill dates)
     ├── lib/install.js          # Install-app support: catches `beforeinstallprompt`, iOS detection, useInstall()
     ├── lib/oneSignal.js        # OneSignal init / permission / subscribe helpers
     ├── lib/toast.js            # Event-based toast API: toast.info/success/error(...)
@@ -92,6 +94,7 @@ There is **no backend server, no API routes and no environment variables**; all 
     ├── components/shell/       # AppShell (layout), BottomNav, QuickAdd (add AND edit sheet), LimitSheet, AccountMenu, Onboarding
     ├── components/activity/    # PeriodBar, FiltersSheet, EntryRow (swipe actions), InsightsView (charts body)
     ├── components/people/      # SettleSheet (full or partial repayment)
+    ├── components/plan/        # BillSheet (add / edit a recurring bill)
     ├── pages/
     │   ├── Login.jsx           # Sign in / sign up toggle
     │   ├── Home.jsx            # New Home: hero (3 states), Log it again, Coming up, Recent
@@ -99,7 +102,8 @@ There is **no backend server, no API routes and no environment variables**; all 
     │   ├── People.jsx          # Net position, filter chips, search, people list
     │   ├── Trash.jsx           # Deleted entries: Restore, Delete forever (two taps), Empty trash
     │   ├── Settings.jsx        # Account, dark mode, export, categories and money-in sources (add/delete), password reset, delete account
-    │   ├── ComingSoon.jsx      # Placeholder for the Plan tab (route `/plan` exists, tab hidden until Phase 2)
+    │   ├── Plan.jsx            # Upcoming recurring bills, 30-day total, Paid button, add / edit
+    │   ├── ComingSoon.jsx      # Unused placeholder (safe to delete)
     │   └── PersonDetail.jsx    # One person: balance, Add / Settle up / Remind, timeline with running balance, delete
     └── components/
         ├── ThemeToggle.jsx
@@ -190,6 +194,8 @@ Dates are stored as **ISO-8601 strings** (not Firestore `Timestamp`s); amounts a
 
 **`settings/{uid}`**: `userId`, `usage` (`track`|`limit`, chosen at onboarding, informational: Home still derives its state from the monthly budget), `lendBorrow` (bool, People tab and Lend/Owe option; treated as `true` when the document is missing), `hideAmounts` (bool). One document per person, document id = uid, written with `setDoc(..., {merge:true})`.
 
+**`recurring/{id}`**: `userId`, `name`, `amount`, `categoryId`, `categoryName`, `colorHex`, `frequency` (`weekly`|`monthly`|`yearly`), `nextDate` (local `YYYY-MM-DD`, the next due date), `anchorDay` (day of month it was first due, so a bill on the 31st does not drift to the 28th), `autoAdd` (bool). Expenses created from a bill carry `recurringId`; automatic ones have the fixed id `rec_<ruleId>_<date>`.
+
 **`budgets/{id}`**: `userId`, `timeFrame` (`weekly`|`monthly`|`yearly`), `amount`. One doc per (user, timeFrame); `setBudget` updates the existing doc or creates one.
 
 ### Relationships (no enforced foreign keys)
@@ -198,6 +204,7 @@ Auth user (uid) ──< people ──< transactions
                ├──< expenses  >── categories  (by categoryId, + name/colour copy)
                ├──< incomes   >── incomeSources
                ├──< budgets
+               ├──< recurring  ──< expenses (by recurringId)
                └──── settings (one doc, id = uid)
 ```
 
@@ -206,7 +213,7 @@ Auth user (uid) ──< people ──< transactions
 - Deleting a transaction → `removeTransaction(tx)`: one atomic batch that sets `deletedAt` (Trash) and applies the reverse `increment`. `restoreTransaction(tx)` removes `deletedAt` and applies the effect again in one batch. `purgeTransaction(tx)` deletes the document only (balance was already adjusted).
 - Deleting a person → `deletePerson(id)`: deletes that person's `transactions` (filtered by `userId` + `personId`, in batches of 400), then the person. A failure midway leaves the person in place so it can be retried.
 - Deleting a category or source (Settings) → deletes that document only; entries remain (they keep the copied name/colour). The last one cannot be deleted.
-- Deleting the account → `deleteAllUserData` removes every document with the user's `userId` (8 collections), then `deleteUser`.
+- Deleting the account → `deleteAllUserData` removes every document with the user's `userId` (9 collections), then `deleteUser`.
 
 ---
 
@@ -259,10 +266,16 @@ Deleting an expense or money-in entry only sets `deletedAt` (ISO timestamp) on t
 `People.jsx` shows the **net position** (everyone's balances added up: "Overall, people owe you ₹X" / "you owe ₹X" / "Everything is settled") with "They owe you" and "You owe" totals underneath, filter chips (All / Owe you / You owe / Settled, each with a count), a name search once there are 6 or more people, and the list sorted by biggest open balance with settled people last and dimmed. Each row shows the status and when the last entry was made. Balances within half a paisa of zero count as settled (`lib/people.js`, `roundMoney`). Deleted entries go to the shared Trash (§7.10).
 
 ### 7.13 Settings (step 8a)
-`/settings` (from the avatar menu). Account (email, dark mode, CSV export), `ManageList` for categories and money-in sources (add by name, delete with a confirm; entries keep their own name and colour, so deleting never changes history; at least one must remain), password reset email (`sendPasswordResetEmail`), log out, and Delete account. Delete account (also removes the `settings` document) asks for the password, re-checks it (`reauthenticateWithCredential`), erases every document with the person's `userId` in all eight collections (`lib/accountData.js`, batches of 400), then `deleteUser` and clears local storage. Data is erased before the sign-in so the rules still allow it. The built-in category/source lists are virtual until the first change; `useCategories`/`useIncomeSources` now store them first so adding or deleting one never makes the rest vanish. `categoryBreakdown` groups by category name so old default ids and stored ids merge in Insights. Also in Settings (step 8b): **Monthly limit** (opens `LimitSheet`), **Lend and borrow** switch (hides the People tab and the Lend / Owe tab in the add sheet; the `/people` route still works), **Hide amounts** switch (also an eye button on Home). Hide amounts works through `setAmountsHidden()` in `lib/quickAdd.js`: `formatInr` returns `₹•••`; `AppShell` sets it on every render and keys the `Outlet` by the setting so pages remount and pick it up. Settings are shared with pages through the outlet context (`openAdd`, `settings`, `saveSettings`).
+`/settings` (from the avatar menu). Account (email, dark mode, CSV export), `ManageList` for categories and money-in sources (add by name, delete with a confirm; entries keep their own name and colour, so deleting never changes history; at least one must remain), password reset email (`sendPasswordResetEmail`), log out, and Delete account. Delete account (also removes the `settings` document) asks for the password, re-checks it (`reauthenticateWithCredential`), erases every document with the person's `userId` in all nine collections (`lib/accountData.js`, batches of 400), then `deleteUser` and clears local storage. Data is erased before the sign-in so the rules still allow it. The built-in category/source lists are virtual until the first change; `useCategories`/`useIncomeSources` now store them first so adding or deleting one never makes the rest vanish. `categoryBreakdown` groups by category name so old default ids and stored ids merge in Insights. Also in Settings (step 8b): **Monthly limit** (opens `LimitSheet`), **Lend and borrow** switch (hides the People tab and the Lend / Owe tab in the add sheet; the `/people` route still works), **Hide amounts** switch (also an eye button on Home). Hide amounts works through `setAmountsHidden()` in `lib/quickAdd.js`: `formatInr` returns `₹•••`; `AppShell` sets it on every render and keys the `Outlet` by the setting so pages remount and pick it up. Settings are shared with pages through the outlet context (`openAdd`, `settings`, `saveSettings`).
 
 ### 7.14 Onboarding (step 8b)
 `Onboarding.jsx`, a full-screen overlay mounted by `AppShell`, shown once to a brand new account: no `settings` document and no expenses, money in, people or budgets, all loaded and unchanged for 1.2 s (so an existing user on a new device does not see it). Questions: Just track / Keep me within a limit (then the monthly amount, saved as the monthly budget) / do you lend or borrow (adds the People tab, default off). "Skip for now" saves track mode with People on. Existing users never see it and keep People on. The month start day is **not built**; the calendar month is used.
+
+### 7.15 Plan: recurring bills (step 9)
+`/plan` lists the person's recurring bills (`recurring` collection) sorted by next due date, each with a due label (Overdue by N days / Due today / Due tomorrow / In N days / date; `lib/recurring.js`), its repeat and whether it is automatic, plus "Due in the next 30 days" (every occurrence in the window, so a weekly bill counts four or five times). **Add bill** / tap a row opens `BillSheet` (name, amount, category, Weekly/Monthly/Yearly, next due date, "Add it automatically"; delete asks twice). Two ways a bill becomes an expense:
+- **Paid button** (bills that are not automatic): opens the normal add sheet filled in (`openAdd({kind:'expense', ..., recurringId})`, so the amount can be changed for varying bills). `AppShell.handleAddExpense` moves the bill to its next date (`advance`) when that expense is saved; cancelling the sheet changes nothing.
+- **Automatic bills**: once per app start, after data loads, `useRecurring.runDue` creates an expense for every missed due date (at most 12 per bill, the rest are skipped) in one batch with fixed ids `rec_<rule>_<date>` (so two devices cannot double one up and existing or trashed entries are never overwritten) and moves the bill to its next date; a toast says how many were added. Nothing runs on a server, so a bill is only added when the app is opened.
+Home shows a card for bills (not automatic ones) that are overdue or due within 3 days, linking to Plan. Month ends: a monthly bill on the 29th to 31st falls on the last day of shorter months and returns to its day.
 
 ### 7.12 Insights (step 7)
 `InsightsView` (`components/activity/InsightsView.jsx`) is the "Insights" view of the Activity page (`/activity?view=charts`; the old `/insights` address redirects there; Home links to it too). It receives the period window and the data from Activity. `lib/insights.js` holds the logic:
@@ -277,7 +290,7 @@ The old `ExpenseView` (weekly / yearly budgets, in-page category delete, pie cha
 
 ## 8. Security model
 
-> **Update:** `firestore.rules` and `firebase.json` are now in the repo (owner-only rules for the 8 collections, everything else denied). **They are not deployed yet and have not been tested against the emulator.** Test in the Firebase console Rules Playground, then deploy with `firebase deploy --only firestore:rules --project fund-evde`.
+> **Update:** `firestore.rules` and `firebase.json` are now in the repo (owner-only rules for the 9 collections, everything else denied). **They are not deployed yet and have not been tested against the emulator.** Test in the Firebase console Rules Playground, then deploy with `firebase deploy --only firestore:rules --project fund-evde`.
 
 **Honest status:** what is actually enforced in production is whatever is deployed in the Firebase console, which **cannot be verified from the code**. *The first thing to do in any security review is open Firebase Console → Firestore → Rules and compare with `firestore.rules` in the repo.*
 
@@ -301,7 +314,7 @@ service cloud.firestore {
       allow create:       if creates();
       allow update:       if owns() && request.resource.data.userId == resource.data.userId;
     }
-    // restrict `col` to: people, transactions, expenses, incomes, categories, incomeSources, budgets, settings
+    // restrict `col` to: people, transactions, expenses, incomes, categories, incomeSources, budgets, settings, recurring
   }
 }
 ```
@@ -383,6 +396,11 @@ Newest first. Add an entry for every meaningful change.
 
 ### 2026-12-10: Insights moved into Activity
 - Insights is no longer a separate page: Activity has a **List | Insights** switch and both views share the period control. `/insights` redirects to `/activity?view=charts`. The bottom bar highlights Activity for it (Home no longer does). `pages/Insights.jsx` became `components/activity/InsightsView.jsx` (body only).
+
+### 2026-12-10: Phase 2 step 9, Plan tab with recurring bills
+- New `recurring` collection, `useRecurring`, `lib/recurring.js` (tested in three time zones), `Plan` page, `BillSheet`, shared `Switch` component. The Plan tab is back in the bottom bar: Home, Activity, +, Plan, then People or (when People is off) Settings. `firestore.rules` and account deletion include `recurring`.
+- `QuickAdd` passes `preset.recurringId` onto the saved expense; Home shows bills due soon.
+- Scope decisions: bank/UPI message sharing, CSV import, bank sync and Play Store packaging are dropped for now; accounts are manual; desktop layout follows Phase 2.
 
 ### 2026-12-10: Theme and login polish
 - New `lib/theme.js` plus an inline script in `index.html`: the theme is applied before first paint. With no saved choice the phone's light/dark setting is followed (and tracked live); choosing in the menu or Settings saves `theme`. The browser bar colour (`theme-color`) follows the theme. Fixes a bug where the `dark` class was only applied once the toggle had been drawn.

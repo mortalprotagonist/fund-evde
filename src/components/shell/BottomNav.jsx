@@ -1,19 +1,17 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { House, ListChecks, Plus, Settings as SettingsIcon, Users } from 'lucide-react';
+import { House, ListChecks, Layers, Plus, Settings as SettingsIcon, Users } from 'lucide-react';
 
 // `match` lists extra path prefixes that keep the tab highlighted.
 const HOME = { to: '/', label: 'Home', icon: House };
 const ACTIVITY = { to: '/activity', label: 'Activity', icon: ListChecks };
 const PEOPLE = { to: '/people', label: 'People', icon: Users, match: ['/person/'] };
+const PLAN = { to: '/plan', label: 'Plan', icon: Layers };
 const SETTINGS = { to: '/settings', label: 'Settings', icon: SettingsIcon };
 const ADD = { add: true };
 
-// The + button always sits in the middle. The Plan tab comes back in Phase 2, when it has something in it.
-// With People off there are only two tabs, so one goes on each side (Settings stays in the avatar menu).
-const tabsFor = (showPeople) => (showPeople
-  ? [HOME, ACTIVITY, ADD, PEOPLE, SETTINGS]
-  : [HOME, ADD, ACTIVITY]);
+// The + button always sits in the middle with two tabs on each side. The last slot is People, or Settings when People is off.
+const tabsFor = (showPeople) => [HOME, ACTIVITY, ADD, PLAN, showPeople ? PEOPLE : SETTINGS];
 
 const isActive = (pathname, tab) => {
   if (tab.to === '/') return pathname === '/';
