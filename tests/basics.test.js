@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { cleanAmount, dateStrToISO, formatInr, localDateStr, recentRepeats, setAmountsHidden, sortByUsage } from '../src/lib/quickAdd.js';
+import { netSummary, personStatus, visiblePeople } from '../src/lib/people.js';
+import { homeStats } from '../src/lib/homeStats.js';
+
+describe('quick add helpers', () => {
+  it('cleans amounts to digits and two decimals', () => {
+    expect(cleanAmount('1a2,3.456.7')).toBe('123.45');
+    expect(cleanAmount('abc')).toBe('');
+  });
+  it('uses the local calendar day', () => {
+    expect(localDateStr(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+    expect(new Date(dateStrToISO('2026-03-04')).getDate()).toBe(4);
+  });
+  it('sorts by use and keeps ties in order', () => {
+    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(sortByUsage(items, [{ c: 'b' }, { c: 'b' }, { c: 'c' }], (e) => e.c).map((i) => i.id)).toEqual(['b', 'c', 'a']);
+  });
+  it('finds the most repeated entries', () => {
+    const e = (amount) => ({ categoryId: 'f', categoryName: 'Food', amount });
+    expect(recentRepeats([e(100), e(100), e(50)])[0].amount).toBe(100);
+  });
+  it('masks amounts when hidden and restores them', () => {
+    expect(formatInr(1234.5)).toBe('₹1,234.5');
+    setAmountsHidden(true);
+    expect(formatInr(1234.5)).toBe('₹•••');
+    setAmountsHidden(false);
+    expect(formatInr(1234.5)).toBe('₹1,234.5');
+  });
+});
+
+describe('people', () => {
+  const people = [
+    { name: 'A', totalBalance: 500 }, { name: 'B', totalBalance: -200 }, { name: 'C', totalBalance: 0 }, { name: 'D', totalBalance: 0.001 },
+  ];
+  it('computes the net position', () => {
+    expect(netSummary(people)).toEqual({ lent: 500, owed: 200, net: 300 });
+  });
+  it('treats tiny float noise as settled', () => {
+    expect(personStatus(0.001)).toBe('settled');
+    expect(personStatus(-0.004)).toBe('settled');
+  });
+  it('puts settled people last and filters by search', () => {
+    expect(visiblePeople(people).map((p) => p.name)).toEqual(['A', 'B', 'C', 'D']);
+    expect(visiblePeople(people, 'all', 'b').map((p) => p.name)).toEqual(['B']);
+  });
+});
+
+describe('homeStats', () => {
+  const now = new Date(2026, 11, 10, 15, 0);
+  const at = (d, mo = 11) => new Date(2026, mo, d, 12).toISOString();
+  it('counts only this month up to now, and lists future entries as coming up', () => {
+    const s = homeStats([
+      { amount: 100, date: at(2) }, { amount: 50, date: at(30) }, { amount: 70, date: at(5, 10) },
+    ], 1000, now);
+    expect(s.spent).toBe(100);
+    expect(s.upcoming).toHaveLength(1);
+    expect(s.state).toBe('limit');
+    expect(s.left).toBe(900);
+  });
+  it('goes over the limit', () => {
+    expect(homeStats([{ amount: 1500, date: at(2) }], 1000, now)).toMatchObject({ state: 'over', over: 500, left: 0 });
+  });
+  it('has no limit state without a limit', () => {
+    expect(homeStats([], 0, now).state).toBe('track');
+  });
+});

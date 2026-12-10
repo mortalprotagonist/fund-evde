@@ -34,6 +34,31 @@ export const Settings = () => {
   const { budgets, setBudget, deleteBudget } = useBudgets();
   const [limitOpen, setLimitOpen] = useState(false);
   const limit = budgets.find((b) => b.timeFrame === 'monthly')?.amount || 0;
+  // Developer tools exist only when running locally (npm run dev). import.meta.env.DEV is false in a production
+  // build, so the card and the demo code are removed from the live site completely.
+  const devOn = import.meta.env.DEV;
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoArmed, setDemoArmed] = useState(false);
+
+  const loadDemo = async () => {
+    if (!demoArmed) { setDemoArmed(true); return; }
+    setDemoArmed(false); setDemoBusy(true);
+    try {
+      const { seedDemoData } = await import('../lib/demoSeed');
+      const { total } = await seedDemoData({ uid: currentUser.uid, categories, incomeSources });
+      toast.success(`Loaded ${total} demo items`);
+    } catch (e) { toast.error(`Could not load demo data (${e?.code || 'error'}).`); }
+    setDemoBusy(false);
+  };
+  const clearDemo = async () => {
+    setDemoBusy(true);
+    try {
+      const { removeDemoData } = await import('../lib/demoSeed');
+      const n = await removeDemoData(currentUser.uid);
+      toast.success(`Removed ${n} demo items`);
+    } catch (e) { toast.error(`Could not remove demo data (${e?.code || 'error'}).`); }
+    setDemoBusy(false);
+  };
   const [deleting, setDeleting] = useState(false);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -141,6 +166,18 @@ export const Settings = () => {
           <button type="button" onClick={logout} className="h-10 rounded-xl border border-line px-3 text-xs font-bold text-ink">Log out</button>
         </Row>
       </Card>
+
+      {devOn && (
+        <Card title="Developer tools">
+          <p className="text-xs text-muted">For testing. Fills this account with about two months of sample data, including odd cases. Everything it adds is marked, and Remove demo data deletes only those items. Use a test account, not your real one.</p>
+          <div className="mt-3 flex flex-col gap-2">
+            <button type="button" disabled={demoBusy} onClick={loadDemo} className={`h-11 w-full rounded-xl text-sm font-bold disabled:opacity-50 ${demoArmed ? 'bg-brand text-white dark:text-app' : 'border border-line text-brand-ink'}`}>
+              {demoBusy ? 'Working…' : demoArmed ? 'Tap again to load demo data' : 'Load demo data'}
+            </button>
+            <button type="button" disabled={demoBusy} onClick={clearDemo} className="h-11 w-full rounded-xl border border-line text-sm font-bold text-money-out disabled:opacity-50">Remove demo data</button>
+          </div>
+        </Card>
+      )}
 
       <Card title="Delete account">
         <p className="text-xs text-muted">Erases your sign-in and everything you saved: expenses, money in, people, limits and Trash. This cannot be undone. Export first if you want a copy.</p>

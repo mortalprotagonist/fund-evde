@@ -54,6 +54,8 @@ export const budgetSummary = (rows, expenses, monthlyLimit = 0, now = new Date()
     budgeted,
     unbudgetedSpent: Math.max(Math.round((total - spentInBudgets) * 100) / 100, 0),
     exceedsLimit: monthlyLimit > 0 && budgeted > monthlyLimit,
+    // The part of the monthly limit not given to any category: room for everything else.
+    unassigned: monthlyLimit > 0 ? Math.max(monthlyLimit - budgeted, 0) : 0,
   };
 };
 

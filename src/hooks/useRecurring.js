@@ -72,6 +72,7 @@ export const useRecurring = () => {
           paymentMethod: 'In Hand',
           date: new Date(`${date}T12:00:00`).toISOString(),
           recurringId: r.id,
+          ...(r.demo ? { demo: true } : {}),
           userId: currentUser.uid,
         });
         count += 1;

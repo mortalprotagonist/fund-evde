@@ -51,6 +51,9 @@ export const BudgetsView = () => {
             <div className="text-[13px] font-semibold text-muted">Budgeted for {month}</div>
             <div className="mt-1 text-3xl font-extrabold tracking-tight text-ink">{formatInr(summary.budgeted)}</div>
             {summary.exceedsLimit && <p className="mt-1 text-xs text-money-out">That is more than your monthly limit of {formatInr(monthlyLimit)}.</p>}
+            {monthlyLimit > 0 && !summary.exceedsLimit && (
+              <p className="mt-1 text-xs text-muted">{formatInr(summary.unassigned)} of your {formatInr(monthlyLimit)} monthly limit is not given to a category. It is room for everything else.</p>
+            )}
             {summary.unbudgetedSpent > 0 && <p className="mt-1 text-xs text-muted">{formatInr(summary.unbudgetedSpent)} spent in categories without a budget.</p>}
           </section>
 
