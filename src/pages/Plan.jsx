@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { Plus, Repeat } from 'lucide-react';
 import { BillSheet } from '../components/plan/BillSheet';
+import { BudgetsView } from '../components/plan/BudgetsView';
 import { useRecurring } from '../hooks/useRecurring';
 import { formatInr, localDateStr } from '../lib/quickAdd';
 import { FREQUENCIES, dueLabel, sortRules, totalDue } from '../lib/recurring';
@@ -19,6 +20,9 @@ export const Plan = () => {
   const { openAdd } = useOutletContext();
   const { rules, loading, addRule, updateRule, deleteRule } = useRecurring();
   const [sheet, setSheet] = useState(null); // null | 'new' | rule
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'budgets' ? 'budgets' : 'bills';
+  const setView = (v) => setParams(v === 'budgets' ? { view: 'budgets' } : {}, { replace: true });
   const today = localDateStr();
   const sorted = useMemo(() => sortRules(rules), [rules]);
   const next30 = useMemo(() => totalDue(rules, today, 30), [rules, today]);
@@ -35,15 +39,32 @@ export const Plan = () => {
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Plan</h1>
-          <p className="text-[13px] text-muted">Bills that come back every week, month or year.</p>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Plan</h1>
+        <div role="tablist" aria-label="View" className="flex gap-1 rounded-2xl bg-line/60 p-1">
+          {[['bills', 'Bills'], ['budgets', 'Budgets']].map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={view === k}
+              onClick={() => setView(k)}
+              className={`min-h-9 rounded-xl px-3.5 text-sm font-bold transition-colors ${view === k ? 'bg-surface text-brand-ink shadow-sm' : 'text-muted'}`}
+            >
+              {l}
+            </button>
+          ))}
         </div>
-        <button type="button" onClick={() => setSheet('new')} className="flex h-11 items-center gap-1.5 rounded-2xl bg-brand px-4 text-sm font-bold text-white dark:text-app">
-          <Plus size={18} aria-hidden="true" />Add bill
-        </button>
-      </header>
+      </div>
+
+      {view === 'budgets' ? <BudgetsView /> : (
+        <>
+          <div className="flex items-center justify-between">
+            <p className="text-[13px] text-muted">Bills that come back every week, month or year.</p>
+            <button type="button" onClick={() => setSheet('new')} className="flex h-11 items-center gap-1.5 rounded-2xl bg-brand px-4 text-sm font-bold text-white dark:text-app">
+              <Plus size={18} aria-hidden="true" />Add bill
+            </button>
+          </div>
 
       {loading ? (
         <div className="h-40 animate-pulse rounded-2xl bg-line" aria-hidden="true" />
@@ -90,6 +111,9 @@ export const Plan = () => {
               );
             })}
           </section>
+        </>
+      )}
+
         </>
       )}
 

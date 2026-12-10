@@ -1,7 +1,7 @@
 import { collection, getDocs, query, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase/config';
 
-export const USER_COLLECTIONS = ['expenses', 'incomes', 'budgets', 'categories', 'incomeSources', 'people', 'transactions', 'settings', 'recurring'];
+export const USER_COLLECTIONS = ['expenses', 'incomes', 'budgets', 'categories', 'incomeSources', 'people', 'transactions', 'settings', 'recurring', 'categoryBudgets'];
 
 // Deletes every document the person owns (all collections, in batches of 400). Used by "Delete account".
 // Must run BEFORE the sign-in itself is deleted, because the rules need the person to be signed in.

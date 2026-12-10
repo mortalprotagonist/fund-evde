@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
-import { ChevronRight, Eye, EyeOff, Repeat } from 'lucide-react';
+import { ChevronRight, Eye, EyeOff, PiggyBank, Repeat } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
 import { NotificationBanner } from '../components/NotificationBanner';
@@ -8,6 +8,8 @@ import { NotificationPrompt } from '../components/NotificationPrompt';
 import { InstallCard } from '../components/InstallCard';
 import { useRecurring } from '../hooks/useRecurring';
 import { dueLabel, dueSoon } from '../lib/recurring';
+import { useCategoryBudgets } from '../hooks/useCategoryBudgets';
+import { budgetRows, needsAttention } from '../lib/categoryBudgets';
 import { useExpenses, useIncomes, useBudgets } from '../hooks/useExpenses';
 import { AccountMenu } from '../components/shell/AccountMenu';
 import { LimitSheet } from '../components/shell/LimitSheet';
@@ -94,6 +96,8 @@ export const Home = () => {
   const navigate = useNavigate();
   const { rules } = useRecurring();
   const billsDue = useMemo(() => dueSoon(rules, localDateStr(), 3), [rules]);
+  const { budgets: catBudgets } = useCategoryBudgets();
+  const watch = useMemo(() => needsAttention(budgetRows(catBudgets, expenses)), [catBudgets, expenses]);
   const { notifications } = useNotifications({ expenses, budgets, timeFrame: 'monthly' });
   // The hero already shows limit progress calmly, so only the daily reminder and streak banners are kept.
   const banners = useMemo(() => notifications.filter((n) => n.type === 'reminder' || n.type === 'success'), [notifications]);
@@ -156,6 +160,21 @@ export const Home = () => {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-bold text-ink">{billsDue[0].name} · {formatInr(billsDue[0].amount)}</span>
             <span className="block text-xs text-muted">{dueLabel(billsDue[0].nextDate).text}{billsDue.length > 1 ? ` · and ${billsDue.length - 1} more` : ''}</span>
+          </span>
+          <ChevronRight size={18} className="text-muted" aria-hidden="true" />
+        </Link>
+      )}
+
+      {watch.length > 0 && (
+        <Link to="/plan?view=budgets" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3.5">
+          <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-xl ${watch[0].state === 'over' ? 'bg-money-out/10 text-money-out' : 'bg-gold/20 text-ink'}`}><PiggyBank size={18} aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold text-ink">
+              {watch[0].state === 'over' ? `${watch[0].name} is over budget` : `${watch[0].name} budget is ${watch[0].pct}% used`}
+            </span>
+            <span className="block text-xs text-muted">
+              {watch[0].state === 'over' ? `${formatInr(watch[0].over)} over ${formatInr(watch[0].limit)}` : `${formatInr(watch[0].left)} left of ${formatInr(watch[0].limit)}`}{watch.length > 1 ? ` · and ${watch.length - 1} more` : ''}
+            </span>
           </span>
           <ChevronRight size={18} className="text-muted" aria-hidden="true" />
         </Link>
