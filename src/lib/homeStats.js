@@ -76,3 +76,16 @@ export const greeting = (now = new Date()) => {
   const h = now.getHours();
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 };
+
+// Font size for the big number on Home: shrinks as the text gets longer so it always fits the card.
+// (Full class names, so Tailwind can see them.)
+export const heroSizeClass = (text) => {
+  const n = String(text).length;
+  if (n <= 8) return 'text-[52px]';
+  if (n === 9) return 'text-[46px]';
+  if (n === 10) return 'text-[42px]';
+  if (n === 11) return 'text-[38px]';
+  if (n === 12) return 'text-[34px]';
+  if (n <= 14) return 'text-[30px]';
+  return 'text-[26px]';
+};

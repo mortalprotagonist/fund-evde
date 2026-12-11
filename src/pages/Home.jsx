@@ -13,7 +13,7 @@ import { budgetRows, needsAttention } from '../lib/categoryBudgets';
 import { useExpenses, useIncomes, useBudgets } from '../hooks/useExpenses';
 import { AccountMenu } from '../components/shell/AccountMenu';
 import { LimitSheet } from '../components/shell/LimitSheet';
-import { homeStats, recentEntries, greeting } from '../lib/homeStats';
+import { homeStats, recentEntries, greeting, heroSizeClass } from '../lib/homeStats';
 import { recentRepeats, formatInr, localDateStr } from '../lib/quickAdd';
 import { exportExpenseCSV } from '../lib/exportCsv';
 import { toast } from '../lib/toast';
@@ -52,7 +52,7 @@ const Hero = ({ s, onEditLimit, onOpen }) => {
           <span className={`text-[13px] font-semibold ${muted}`}>Spent in {s.monthName}</span>
           {s.streak >= 2 && <span className={badge}>{s.streak}-day streak</span>}
         </div>
-        <div className="my-2 mb-3 text-[52px] font-extrabold leading-[1.05] tracking-tight">{formatInr(s.spent)}</div>
+        <div className={`my-2 mb-3 font-extrabold leading-[1.05] tracking-tight ${heroSizeClass(formatInr(s.spent))}`}>{formatInr(s.spent)}</div>
         <div className="flex h-[34px] items-end gap-1.5" aria-hidden="true">
           {s.week.map((v, i) => (
             <div key={i} className={`flex-1 rounded-[5px] ${i === 6 ? 'bg-gold' : 'bg-white/30'}`} style={{ height: `${Math.max(5, Math.round((v / maxDay) * 34))}px` }} />
@@ -72,7 +72,7 @@ const Hero = ({ s, onEditLimit, onOpen }) => {
           ? <span className={badge}>Limit {formatInr(s.limit)}</span>
           : s.streak >= 2 && <span className={badge}>{s.streak}-day streak</span>}
       </div>
-      <div className="my-2 mb-3 text-[52px] font-extrabold leading-[1.05] tracking-tight">{over ? `${formatInr(s.over)} over` : formatInr(s.left)}</div>
+      <div className={`my-2 mb-3 font-extrabold leading-[1.05] tracking-tight ${heroSizeClass(over ? `${formatInr(s.over)} over` : formatInr(s.left))}`}>{over ? `${formatInr(s.over)} over` : formatInr(s.left)}</div>
       <div className="h-2 overflow-hidden rounded bg-white/20" role="progressbar" aria-valuenow={s.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Share of limit spent">
         <div className={`h-2 rounded ${over ? 'bg-rose-300' : 'bg-gold'}`} style={{ width: `${s.pct}%` }} />
       </div>

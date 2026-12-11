@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanAmount, compactInr, dateStrToISO, formatInr, localDateStr, recentRepeats, setAmountsHidden, sortByUsage } from '../src/lib/quickAdd.js';
 import { netSummary, personStatus, visiblePeople } from '../src/lib/people.js';
-import { homeStats } from '../src/lib/homeStats.js';
+import { heroSizeClass, homeStats } from '../src/lib/homeStats.js';
 
 describe('quick add helpers', () => {
   it('cleans amounts to digits and two decimals', () => {
@@ -77,5 +77,13 @@ describe('homeStats', () => {
   });
   it('has no limit state without a limit', () => {
     expect(homeStats([], 0, now).state).toBe('track');
+  });
+});
+
+describe('heroSizeClass', () => {
+  it('keeps the big size for short amounts and shrinks long ones', () => {
+    expect(heroSizeClass('₹1,150')).toBe('text-[52px]');
+    expect(heroSizeClass('₹4,61,485.25')).toBe('text-[34px]');
+    expect(heroSizeClass('₹1,00,00,000.50 over')).toBe('text-[26px]');
   });
 });

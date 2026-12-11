@@ -426,6 +426,7 @@ Newest first. Add an entry for every meaningful change.
 - Added Vitest (`npm test`, `tests/`), `unassigned` line in the category budgets summary.
 
 ### 2026-12-11: Activity is one page
+- Home's big number now shrinks with its length (`heroSizeClass` in `lib/homeStats.js`), so amounts like ₹4,61,485.25 are no longer cut off at the card edge.
 - Later the same day: "More insights" now opens its own full-screen page with a back arrow (period carried in the page address); sticky Filters row with a compact period control; search over all dates; tapping the active tab scrolls to the top; pages open at the top.
 - The List | Insights switch is gone. Activity shows the summary and top categories first, then the list; categories are tappable filters; the donut, bars and highlights moved into a collapsed "More insights". Fixed a mismatch: the list total counted future-dated entries while Insights did not; both now count only entries up to now, and later ones show as Planned / Expected. Home's hero and "See all", and Plan's list icon, open Activity with a back arrow to where the person came from. New test file `tests/activity.test.js`.
 
