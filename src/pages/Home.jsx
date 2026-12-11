@@ -120,7 +120,7 @@ export const Home = () => {
   };
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5">
+    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5 lg:max-w-5xl lg:px-8 lg:pb-12 lg:pt-8">
       <header className="flex items-center justify-between">
         <div>
           <div className="text-[13px] font-semibold text-muted">{greeting()}</div>
@@ -144,6 +144,9 @@ export const Home = () => {
       <NotificationPrompt />
       <NotificationBanner notifications={banners} />
 
+      {/* One column on phones. On desktop: money and warnings on the left, lists on the right. */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-5 lg:items-start lg:gap-6">
+      <div className="flex flex-col gap-4 lg:col-span-3">
       {ready
         ? <Hero s={stats} onEditLimit={() => setLimitOpen(true)} onOpen={() => navigate('/activity?view=charts')} />
         : <div className="h-[196px] animate-pulse rounded-[28px] bg-line" aria-hidden="true" />}
@@ -183,7 +186,7 @@ export const Home = () => {
       {repeats.length > 0 && (
         <section aria-label="Repeat a recent entry" className="flex flex-col gap-2">
           <h2 className="text-[15px] font-bold text-ink">Log it again</h2>
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 hide-scrollbar">
+          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 hide-scrollbar lg:mx-0 lg:flex-wrap lg:px-0">
             {repeats.map((r) => (
               <button
                 key={`${r.categoryId}-${r.amount}`}
@@ -200,6 +203,8 @@ export const Home = () => {
         </section>
       )}
 
+      </div>
+      <div className="flex flex-col gap-4 lg:col-span-2">
       {coming.length > 0 && (
         <section aria-label="Coming up" className="flex flex-col gap-0.5">
           <SectionHead title="Coming up" to="/activity" />
@@ -254,6 +259,9 @@ export const Home = () => {
           ))}
         </section>
       )}
+
+      </div>
+      </div>
 
       {limitOpen && <LimitSheet current={limit} onSave={saveLimit} onRemove={removeLimit} onClose={() => setLimitOpen(false)} />}
     </div>

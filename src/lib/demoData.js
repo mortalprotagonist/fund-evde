@@ -181,13 +181,13 @@ export const buildDemoData = ({ uid, now = new Date(), categories = [], incomeSo
   bill('insurance', 'Insurance', health, 12000, 'yearly', iso(40), false);                              // far away
   bill('phone', 'Phone plan', bills, 299, 'monthly', localDateStr(new Date(Y, M + 1, 0, 12)), false, 31); // anchored to the 31st
 
-  // ---- Category budgets (Food over, Travel near, Pets never used) ----
+  // ---- Category budgets: one near, one over, two comfortable, one never used ----
   const budget = (c, amount) => add('categoryBudgets', `demo_cb_${slug(c.name)}`, { categoryName: c.name, categoryId: c.id, colorHex: c.colorHex, amount });
-  budget(food, 5000);
-  budget(cat('Travel', '#0891B2'), 3000);
-  budget(fun, 1500);
-  budget(health, 500);
-  budget(cat('Pets', '#14B8A6'), 800);
+  budget(food, 12000);                      // close to the limit (about 95%)
+  budget(cat('Travel', '#0891B2'), 3000);   // comfortable
+  budget(fun, 1500);                        // over
+  budget(health, 6000);                     // comfortable
+  budget(cat('Pets', '#14B8A6'), 800);      // never used
 
   const counts = {};
   docs.forEach((d) => { counts[d.col] = (counts[d.col] || 0) + 1; });

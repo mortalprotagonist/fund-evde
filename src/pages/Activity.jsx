@@ -88,7 +88,7 @@ export const Activity = () => {
   const openEdit = (entry) => { setOpenRow(null); setEditing(entry); };
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5">
+    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5 lg:max-w-3xl lg:px-8 lg:pb-12 lg:pt-8">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Activity</h1>
         <div role="tablist" aria-label="View" className="flex gap-1 rounded-2xl bg-line/60 p-1">

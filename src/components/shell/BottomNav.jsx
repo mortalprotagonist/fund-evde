@@ -1,23 +1,11 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { House, ListChecks, Layers, Plus, Settings as SettingsIcon, Users } from 'lucide-react';
-
-// `match` lists extra path prefixes that keep the tab highlighted.
-const HOME = { to: '/', label: 'Home', icon: House };
-const ACTIVITY = { to: '/activity', label: 'Activity', icon: ListChecks };
-const PEOPLE = { to: '/people', label: 'People', icon: Users, match: ['/person/'] };
-const PLAN = { to: '/plan', label: 'Plan', icon: Layers };
-const SETTINGS = { to: '/settings', label: 'Settings', icon: SettingsIcon };
-const ADD = { add: true };
+import { Plus } from 'lucide-react';
+import { HOME, ACTIVITY, PEOPLE, PLAN, SETTINGS, isActive } from './navItems';
 
 // The + button always sits in the middle with two tabs on each side. The last slot is People, or Settings when People is off.
+const ADD = { add: true };
 const tabsFor = (showPeople) => [HOME, ACTIVITY, ADD, PLAN, showPeople ? PEOPLE : SETTINGS];
-
-const isActive = (pathname, tab) => {
-  if (tab.to === '/') return pathname === '/';
-  if (pathname === tab.to || pathname.startsWith(`${tab.to}/`)) return true;
-  return (tab.match || []).some((p) => pathname.startsWith(p));
-};
 
 export const BottomNav = ({ onAdd, showPeople = true }) => {
   const { pathname } = useLocation();
@@ -25,7 +13,7 @@ export const BottomNav = ({ onAdd, showPeople = true }) => {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-40 border-t lg:hidden border-line bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
     >
       <div className="mx-auto flex h-[72px] max-w-lg items-start justify-around px-2 pt-2">
         {tabs.map((tab) => {

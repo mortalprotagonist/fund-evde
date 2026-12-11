@@ -45,7 +45,7 @@ export const People = () => {
   const heroLine = summary.net > 0 ? 'Overall, people owe you' : summary.net < 0 ? 'Overall, you owe' : people.length ? 'Everything is settled' : 'No one yet';
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5">
+    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5 lg:max-w-3xl lg:px-8 lg:pb-12 lg:pt-8">
       <header className="flex items-center justify-between">
         <div>
           <div className="text-[13px] font-semibold text-muted">Money you lent or borrowed</div>

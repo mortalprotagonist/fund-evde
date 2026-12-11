@@ -19,7 +19,7 @@ export const Toaster = () => {
   if (!items.length) return null;
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-24 z-[100] flex flex-col items-center gap-2 px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-24 z-[100] lg:bottom-6 lg:pl-60 flex flex-col items-center gap-2 px-4"
       role="status"
       aria-live="polite"
     >

@@ -93,7 +93,7 @@ There is **no backend server, no API routes and no environment variables**; all 
     ├── lib/people.js           # Pure: netSummary, personStatus, visiblePeople, timeline (running balance), settle helpers
     ├── lib/trash.js            # Pure: soft-delete helpers (30-day Trash: isTrashed, trashDaysLeft, isExpired, trashEntries)
     ├── lib/activity.js         # Pure: periodWindow, toEntries, filterEntries, groupByDay, summarize, filterOptions
-    ├── components/shell/       # AppShell (layout), BottomNav, QuickAdd (add AND edit sheet), LimitSheet, AccountMenu, Onboarding
+    ├── components/shell/       # AppShell (layout), BottomNav (phones), Sidebar (desktop), navItems, QuickAdd (add AND edit sheet), LimitSheet, AccountMenu, Onboarding
     ├── components/activity/    # PeriodBar, FiltersSheet, EntryRow (swipe actions), InsightsView (charts body)
     ├── components/people/      # SettleSheet (full or partial repayment)
     ├── components/plan/        # BillSheet, BudgetsView, BudgetSheet (Plan > Bills | Budgets)
@@ -296,6 +296,13 @@ The old `ExpenseView` (weekly / yearly budgets, in-page category delete, pie cha
 
 ---
 
+### 7.17 Desktop layout (step 11)
+- Breakpoint `lg` (1024px). Below it nothing changed: bottom bar, one column, `max-w-lg`.
+- At `lg` and up: `Sidebar` (fixed, 240px, `lg:pl-60` on `<main>`) replaces `BottomNav` (`lg:hidden`). It holds the logo, **Add entry** (press **N** anywhere, except while typing or with a dialog open), Home/Activity/Plan/People/Settings, Trash, the signed-in email and Log out. `navItems.js` is shared by both navs.
+- Content is centred: Home `max-w-5xl` in two columns (money and warnings left, Coming up/Recent right), other pages `max-w-3xl`. The toaster moves to the bottom and clears the sidebar.
+- Sheets were already centred dialogs from 640px up.
+- The avatar menu stays in the Home and People headers (it carries the CSV export).
+
 ## 8. Security model
 
 > **Update:** `firestore.rules` and `firebase.json` are now in the repo (owner-only rules for the 10 collections, everything else denied). **They are not deployed yet and have not been tested against the emulator.** Test in the Firebase console Rules Playground, then deploy with `firebase deploy --only firestore:rules --project fund-evde`.
@@ -401,6 +408,11 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 ## 13. Changelog
 
 Newest first. Add an entry for every meaningful change.
+
+### 2026-12-11
+- Desktop layout: `Sidebar`, `navItems`, two-column Home, wider centred pages, N shortcut (see 7.17).
+- Local-only Developer tools in Settings (`import.meta.env.DEV`): load/remove demo data (`lib/demoData.js`, `lib/demoSeed.js`), absent from production builds. Demo documents carry `demo: true`.
+- Added Vitest (`npm test`, `tests/`), `unassigned` line in the category budgets summary.
 
 ### 2026-12-10: Insights moved into Activity
 - Insights is no longer a separate page: Activity has a **List | Insights** switch and both views share the period control. `/insights` redirects to `/activity?view=charts`. The bottom bar highlights Activity for it (Home no longer does). `pages/Insights.jsx` became `components/activity/InsightsView.jsx` (body only).

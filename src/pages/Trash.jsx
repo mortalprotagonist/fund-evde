@@ -40,7 +40,7 @@ export const Trash = () => {
   };
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5">
+    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5 lg:max-w-3xl lg:px-8 lg:pb-12 lg:pt-8">
       <header className="flex items-center gap-3">
         <Link to="/" aria-label="Back to Home" className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink"><ArrowLeft size={20} /></Link>
         <h1 className="flex-1 text-[22px] font-extrabold tracking-tight text-ink">Trash</h1>

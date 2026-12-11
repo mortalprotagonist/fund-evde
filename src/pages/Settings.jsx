@@ -103,7 +103,7 @@ export const Settings = () => {
   };
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5">
+    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5 lg:max-w-3xl lg:px-8 lg:pb-12 lg:pt-8">
       <header className="flex items-center gap-2">
         <Link to="/" aria-label="Back to Home" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-app"><ChevronLeft size={22} /></Link>
         <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Settings</h1>

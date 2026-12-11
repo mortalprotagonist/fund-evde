@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Outlet } from 'react-router-dom';
 import { BottomNav } from './BottomNav';
+import { Sidebar } from './Sidebar';
 import { QuickAdd } from './QuickAdd';
 import { Onboarding } from './Onboarding';
 import { usePeople, useTransactions } from '../../hooks/useFirestore';
@@ -26,6 +27,21 @@ export const AppShell = () => {
   const [addOpen, setAddOpen] = useState(false);
   const [preset, setPreset] = useState(null);
   const openAdd = (p = null) => { setPreset(p); setAddOpen(true); };
+
+  // Desktop shortcut: press N to add an entry (not while typing, or while a sheet is open).
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key.toLowerCase() !== 'n' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      setPreset(null);
+      setAddOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Bills set to "add automatically" turn into expenses once, when the app opens after they came due.
   useEffect(() => {
@@ -74,7 +90,10 @@ export const AppShell = () => {
     <div className="relative isolate min-h-screen bg-app text-ink">
       {/* A soft indigo glow behind the top of every screen: gives the plain background some warmth. Decorative only. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.16),transparent_70%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(129,140,248,0.14),transparent_70%)]" />
-      <Outlet key={settings.hideAmounts ? 'hidden' : 'shown'} context={{ openAdd, settings, saveSettings }} />
+      <Sidebar onAdd={() => openAdd()} showPeople={settings.lendBorrow} />
+      <main className="lg:pl-60">
+        <Outlet key={settings.hideAmounts ? 'hidden' : 'shown'} context={{ openAdd, settings, saveSettings }} />
+      </main>
       <BottomNav onAdd={() => openAdd()} showPeople={settings.lendBorrow} />
       {isNew && currentUser && <Onboarding onDone={finishOnboarding} />}
       <QuickAdd
