@@ -47,7 +47,7 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 
 ## 5a. Plan page layout
 - [ ] One page, no toggle: summary tiles (monthly limit, budgeted, bills in 30 days), then Upcoming bills and Category budgets.
-- [ ] Phone: two header cards with status lines; tapping one opens it and closes the other; tapping the open one keeps it open (never an empty page). A limit of ₹5,00,000 shows as ₹5L in the tile. The Add button shows only on the open section.
+- [ ] Phone: two header cards with status lines; tapping one opens it and closes the other; only the closed section shows an arrow; the open one has none and does nothing when tapped (never an empty page). A limit of ₹5,00,000 shows as ₹5L in the tile. The Add button shows only on the open section.
 - [ ] The section that needs attention opens first (demo: Netflix due today / Electricity overdue opens Bills; clear them and an over-budget category opens Budgets).
 - [ ] Each section shows 4 rows with "Show all N" (demo data has 7 bills and 5 budgets); it expands and collapses in place.
 - [ ] Empty account: both sections show a friendly empty state with an Add button.
