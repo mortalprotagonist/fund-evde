@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { PiggyBank } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { List, Pencil, PiggyBank } from 'lucide-react';
 import { BudgetSheet } from './BudgetSheet';
 import { SectionHeader, ShowAll } from './SectionHeader';
 import { formatInr } from '../../lib/quickAdd';
 import { toast } from '../../lib/toast';
 
-const PREVIEW = 4;
+const PREVIEW = 3;
 const BAR = { ok: 'bg-brand', near: 'bg-gold', over: 'bg-money-out' };
 
 // The "Category budgets" section of Plan. Data comes from Plan so both sections share one load.
-export const BudgetsView = ({ categories, budgets, rows, loading, summary, monthlyLimit, open, onToggle, setBudget, deleteBudget }) => {
-  const [sheet, setSheet] = useState(null); // null | 'new' | row
+export const BudgetsView = ({ categories, budgets, rows, loading, summary, monthlyLimit, setBudget, deleteBudget }) => {
+  const [sheet, setSheet] = useState(null); // null | 'new' | row (edit the limit)
+  const navigate = useNavigate();
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, PREVIEW);
 
@@ -25,9 +27,9 @@ export const BudgetsView = ({ categories, budgets, rows, loading, summary, month
 
   return (
     <section id="budgets" aria-label="Category budgets" className="flex scroll-mt-4 flex-col gap-3">
-      <SectionHeader title="Category budgets" meta={meta} alert={over > 0} open={open} onToggle={onToggle} onAdd={() => setSheet('new')} addLabel="Add budget" disabled={!canAdd && rows.length > 0} />
+      <SectionHeader title="Category budgets" meta={meta} alert={over > 0} onAdd={() => setSheet('new')} addLabel="Add budget" disabled={!canAdd && rows.length > 0} />
 
-      <div className={open ? 'flex flex-col gap-3' : 'hidden lg:flex lg:flex-col lg:gap-3'}>
+      <div className="flex flex-col gap-3">
 
       {loading ? (
         <div className="h-32 animate-pulse rounded-2xl bg-line" aria-hidden="true" />
@@ -40,35 +42,41 @@ export const BudgetsView = ({ categories, budgets, rows, loading, summary, month
         </div>
       ) : (
         <>
-        {(summary.exceedsLimit || summary.unbudgetedSpent > 0 || (monthlyLimit > 0 && summary.budgeted > 0)) && (
-          <div className="flex flex-col gap-1 text-xs">
-            {summary.exceedsLimit
-              ? <p className="text-money-out">Your budgets add up to more than your monthly limit of {formatInr(monthlyLimit)}.</p>
-              : monthlyLimit > 0 && <p className="text-muted">{formatInr(summary.unassigned)} of your monthly limit is not given to a category. It is room for everything else.</p>}
-            {summary.unbudgetedSpent > 0 && <p className="text-muted">{formatInr(summary.unbudgetedSpent)} spent in categories without a budget.</p>}
-          </div>
-        )}
+        {summary.exceedsLimit && <p className="text-xs text-money-out">Your budgets add up to more than your monthly limit of {formatInr(monthlyLimit)}.</p>}
         <ul className="flex flex-col gap-2" aria-label="Category budget list">
           {shown.map((r) => (
-            <li key={r.id}>
-              <button type="button" onClick={() => setSheet(r)} aria-label={`Edit ${r.name} budget`} className="w-full rounded-2xl border border-line bg-surface p-3 text-left">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink">
-                    <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: r.colorHex }} />
-                    <span className="truncate">{r.name}</span>
-                  </span>
-                  <span className={`text-sm font-bold ${r.state === 'over' ? 'text-money-out' : 'text-ink'}`}>
-                    {r.state === 'over' ? `${formatInr(r.over)} over` : `${formatInr(r.left)} left`}
-                  </span>
-                </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded bg-line" role="progressbar" aria-valuenow={r.barPct} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.name} budget used`}>
-                  <div className={`h-1.5 rounded ${BAR[r.state]}`} style={{ width: `${r.barPct}%` }} />
-                </div>
-                <div className="mt-1 flex justify-between text-xs text-muted">
-                  <span>{formatInr(r.spent)} of {formatInr(r.limit)}</span>
-                  <span>{r.pct}%</span>
-                </div>
-              </button>
+            <li key={r.id} className="rounded-2xl border border-line bg-surface p-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink">
+                  <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: r.colorHex }} />
+                  <span className="truncate">{r.name}</span>
+                </span>
+                <span className="flex flex-none gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/activity?category=${encodeURIComponent(r.name)}`)}
+                    aria-label={`See ${r.name} spending this month`}
+                    title="See spending"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-line text-muted hover:bg-app hover:text-brand"
+                  ><List size={17} aria-hidden="true" /></button>
+                  <button
+                    type="button"
+                    onClick={() => setSheet(r)}
+                    aria-label={`Edit ${r.name} budget`}
+                    title="Edit budget"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-line text-muted hover:bg-app hover:text-brand"
+                  ><Pencil size={16} aria-hidden="true" /></button>
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-baseline justify-between gap-3">
+                <span className={`text-sm font-bold ${r.state === 'over' ? 'text-money-out' : 'text-ink'}`}>
+                  {r.state === 'over' ? `${formatInr(r.over)} over` : `${formatInr(r.left)} left`}
+                </span>
+                <span className="text-xs text-muted">{formatInr(r.spent)} of {formatInr(r.limit)}</span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded bg-line" role="progressbar" aria-valuenow={r.barPct} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.name} budget used`}>
+                <div className={`h-1.5 rounded ${BAR[r.state]}`} style={{ width: `${r.barPct}%` }} />
+              </div>
             </li>
           ))}
           <li className="flex flex-col"><ShowAll total={rows.length} preview={PREVIEW} open={all} onToggle={() => setAll((v) => !v)} /></li>

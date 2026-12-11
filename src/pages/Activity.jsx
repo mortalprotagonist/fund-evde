@@ -28,6 +28,8 @@ export const Activity = () => {
   const [offset, setOffset] = useState(0);
   const [custom, setCustom] = useState(() => ({ from: localDateStr(addDays(new Date(), -6)), to: localDateStr() }));
   const [filters, setFilters] = useState(defaultFilters);
+  // Plan's category budgets link here with ?category=Food; matched by category NAME so older entries are included.
+  const [nameFilter, setNameFilter] = useState(() => params.get('category') || '');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [openRow, setOpenRow] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -35,11 +37,16 @@ export const Activity = () => {
 
   const entries = useMemo(() => toEntries(expenses, incomes), [expenses, incomes]);
   const win = useMemo(() => periodWindow(type, offset, custom), [type, offset, custom]);
-  const list = useMemo(() => filterEntries(entries, win, filters), [entries, win, filters]);
+  const list = useMemo(() => {
+    const base = filterEntries(entries, win, filters);
+    if (!nameFilter) return base;
+    const key = nameFilter.trim().toLowerCase();
+    return base.filter((e) => e.kind === 'expense' && String(e.sub || '').trim().toLowerCase() === key);
+  }, [entries, win, filters, nameFilter]);
   const totals = useMemo(() => summarize(list), [list]);
 
   // Paging resets whenever the period or filters change.
-  const sig = JSON.stringify([type, offset, custom, filters]);
+  const sig = JSON.stringify([type, offset, custom, filters, nameFilter]);
   const shown = page.sig === sig ? page.n : PAGE_SIZE;
   const visible = list.slice(0, shown);
   const groups = useMemo(() => {
@@ -50,12 +57,13 @@ export const Activity = () => {
   }, [visible, filters.sort]);
 
   const now = new Date();
-  const active = countActive(filters);
+  const active = countActive(filters) + (nameFilter ? 1 : 0);
   const loading = eLoading || iLoading;
 
   const chips = useMemo(() => {
     const names = new Map(filterOptions(entries).map((o) => [o.id, o.name]));
     const out = [];
+    if (nameFilter) out.push({ key: 'name', label: nameFilter, clearName: true });
     if (filters.type !== 'all') out.push({ key: 'type', label: TYPE_LABEL[filters.type], clear: { type: 'all', refIds: [] } });
     filters.refIds.forEach((id) => out.push({ key: `r-${id}`, label: names.get(id) || 'Category', clear: { refIds: filters.refIds.filter((x) => x !== id) } }));
     filters.payments.forEach((p) => out.push({ key: `p-${p}`, label: p, clear: { payments: filters.payments.filter((x) => x !== p) } }));
@@ -64,7 +72,7 @@ export const Activity = () => {
     }
     if (filters.sort !== 'newest') out.push({ key: 'sort', label: SORT_LABEL[filters.sort], clear: { sort: 'newest' } });
     return out;
-  }, [filters, entries]);
+  }, [filters, entries, nameFilter]);
 
   const changeType = (t) => {
     setType(t);
@@ -135,7 +143,7 @@ export const Activity = () => {
               <button
                 key={c.key}
                 type="button"
-                onClick={() => setFilters((f) => ({ ...f, ...c.clear }))}
+                onClick={() => (c.clearName ? setNameFilter('') : setFilters((f) => ({ ...f, ...c.clear })))}
                 aria-label={`Remove filter ${c.label}`}
                 className="flex h-9 flex-none items-center gap-1.5 rounded-full bg-brand-soft px-3 text-xs font-bold text-brand-ink"
               >
@@ -151,7 +159,7 @@ export const Activity = () => {
               {totals.out > 0 && <> · Spent <b className="text-ink">{formatInr(totals.out)}</b></>}
               {totals.inn > 0 && <> · In <b className="text-money-in">{formatInr(totals.inn)}</b></>}
             </span>
-            {active > 0 && <button type="button" onClick={() => setFilters(defaultFilters)} className="font-bold text-brand-ink">Clear all</button>}
+            {active > 0 && <button type="button" onClick={() => { setFilters(defaultFilters); setNameFilter(''); }} className="font-bold text-brand-ink">Clear all</button>}
           </div>
         )}
       </div>
@@ -161,7 +169,7 @@ export const Activity = () => {
       {!loading && list.length === 0 && (
         <div className="rounded-2xl border border-dashed border-line bg-surface p-6 text-center text-sm text-muted">
           {active > 0
-            ? <>No entries match these filters. <button type="button" onClick={() => setFilters(defaultFilters)} className="font-bold text-brand-ink">Clear filters</button></>
+            ? <>No entries match these filters. <button type="button" onClick={() => { setFilters(defaultFilters); setNameFilter(''); }} className="font-bold text-brand-ink">Clear filters</button></>
             : <>Nothing in {win.label}. Tap <b className="text-ink">+</b> to add an entry.</>}
         </div>
       )}

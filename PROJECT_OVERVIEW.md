@@ -10,13 +10,13 @@
 | **Live** | https://fund-evde.vercel.app |
 | **Repo** | https://github.com/mortalprotagonist/fund-evde (branch `main`) |
 | **Owner** | mortalprotagonist |
-| **Last reviewed** | 2026-12-10 |
+| **Last reviewed** | 2026-12-11 |
 
 ---
 
 ## 1. What the app does
 
-Two tools in one app, reached from the bottom tabs (Home = this month at a glance, Activity = every entry as a List or as Insights charts, People = debts, Plan = recurring bills; Settings opens from the menu or the last tab slot when People is off):
+Two tools in one app, reached from the bottom tabs (Home = this month at a glance, Activity = every entry as a List or as Insights charts, People = debts, Plan = upcoming bills and category budgets; Settings opens from the menu or the last tab slot when People is off):
 
 1. **Expense tracker** – log expenses and income ("credits"), organise by category/source, set a monthly limit, see any period (week, month, year, custom) in Activity and Insights (category donut, bars, comparison with the previous period), and export CSV.
 2. **Debt tracker** – track money lent to / borrowed from people ("who owes whom"). Each person has a running balance, a transaction history, and a "settle up" flow.
@@ -67,6 +67,9 @@ There is **no backend server, no API routes and no environment variables**; all 
 │   ├── pwa-512x512.png         # "any" icon (rounded)
 │   ├── pwa-maskable-512x512.png# "maskable" icon (full-bleed, glyph in safe zone)
 │   └── OneSignalSDKWorker.js   # legacy worker file, kept so old subscribers don't 404
+├── tests/                      # Vitest: recurring, categoryBudgets, quickAdd/people/homeStats basics, demo data integrity (`npm test`)
+├── vitest.config.js
+├── docs/                       # PRODUCT_PLAN.md, TEST_SCENARIOS.md (manual checklist, uses the demo data)
 └── src/
     ├── main.jsx                # React root (StrictMode)
     ├── App.jsx                 # Providers, routes, ProtectedRoute, <Analytics/>
@@ -81,13 +84,15 @@ There is **no backend server, no API routes and no environment variables**; all 
     │   ├── useRecurring.js     # recurring bills: rules, advance on Paid, auto-add when due
     │   ├── useSettings.js      # per-person preferences doc (lendBorrow, hideAmounts, usage)
     │   └── useNotifications.js # derives in-app notification messages (pure/memoised)
+    ├── lib/demoData.js         # Pure: builds ~360 sample expenses + people, bills, budgets, edge cases (all `demo: true`); used only by local Developer tools
+    ├── lib/demoSeed.js         # Writes / removes the demo documents in Firestore (imported dynamically, dev builds only)
     ├── lib/categoryBudgets.js  # Pure: budgetRows (spent/left/over/pct/state), budgetSummary, needsAttention, monthSpendByCategory
-    ├── lib/recurring.js        # Pure: nextOccurrence, dueOccurrences, dueLabel, dueSoon, totalDue (recurring bill dates)
+    ├── lib/recurring.js        # Pure: nextOccurrence (incl. one-time), dueOccurrences, dueLabel, dueSoon, totalDue (bill dates)
     ├── lib/install.js          # Install-app support: catches `beforeinstallprompt`, iOS detection, useInstall()
     ├── lib/oneSignal.js        # OneSignal init / permission / subscribe helpers
     ├── lib/toast.js            # Event-based toast API: toast.info/success/error(...)
     ├── lib/exportCsv.js        # exportExpenseCSV / exportDebtCSV
-    ├── lib/quickAdd.js         # Pure helpers: local dates, usage sorting, recentRepeats, amount cleaning
+    ├── lib/quickAdd.js         # Pure helpers: local dates, usage sorting, recentRepeats, amount cleaning, formatInr / compactInr
     ├── lib/homeStats.js        # Pure: homeStats (spent/left/over, streak, week bars, upcoming), recentEntries, greeting
     ├── lib/insights.js         # Pure: totals, previous/comparable window, categoryBreakdown, series (bars), highlights
     ├── lib/people.js           # Pure: netSummary, personStatus, visiblePeople, timeline (running balance), settle helpers
@@ -96,7 +101,7 @@ There is **no backend server, no API routes and no environment variables**; all 
     ├── components/shell/       # AppShell (layout), BottomNav (phones), Sidebar (desktop), navItems, QuickAdd (add AND edit sheet), LimitSheet, AccountMenu, Onboarding
     ├── components/activity/    # PeriodBar, FiltersSheet, EntryRow (swipe actions), InsightsView (charts body)
     ├── components/people/      # SettleSheet (full or partial repayment)
-    ├── components/plan/        # BillSheet, BudgetsView, BudgetSheet (Plan > Bills | Budgets)
+    ├── components/plan/        # BillsView, BudgetsView (sections of Plan), SectionHeader, BillSheet, BudgetSheet
     ├── pages/
     │   ├── Login.jsx           # Sign in / sign up toggle
     │   ├── Home.jsx            # New Home: hero (3 states), Log it again, Coming up, Recent
@@ -104,7 +109,7 @@ There is **no backend server, no API routes and no environment variables**; all 
     │   ├── People.jsx          # Net position, filter chips, search, people list
     │   ├── Trash.jsx           # Deleted entries: Restore, Delete forever (two taps), Empty trash
     │   ├── Settings.jsx        # Account, dark mode, export, categories and money-in sources (add/delete), password reset, delete account
-    │   ├── Plan.jsx            # Bills | Budgets switch: recurring bills (30-day total, Paid, add / edit) or category budgets
+    │   ├── Plan.jsx            # One page: summary tiles + Upcoming bills + Category budgets (both always visible, side by side on desktop)
     │   ├── ComingSoon.jsx      # Unused placeholder (safe to delete)
     │   └── PersonDetail.jsx    # One person: balance, Add / Settle up / Remind, timeline with running balance, delete
     └── components/
@@ -196,7 +201,7 @@ Dates are stored as **ISO-8601 strings** (not Firestore `Timestamp`s); amounts a
 
 **`settings/{uid}`**: `userId`, `usage` (`track`|`limit`, chosen at onboarding, informational: Home still derives its state from the monthly budget), `lendBorrow` (bool, People tab and Lend/Owe option; treated as `true` when the document is missing), `hideAmounts` (bool). One document per person, document id = uid, written with `setDoc(..., {merge:true})`.
 
-**`recurring/{id}`**: `userId`, `name`, `amount`, `categoryId`, `categoryName`, `colorHex`, `frequency` (`weekly`|`monthly`|`yearly`), `nextDate` (local `YYYY-MM-DD`, the next due date), `anchorDay` (day of month it was first due, so a bill on the 31st does not drift to the 28th), `autoAdd` (bool). Expenses created from a bill carry `recurringId`; automatic ones have the fixed id `rec_<ruleId>_<date>`.
+**`recurring/{id}`**: `userId`, `name`, `amount`, `categoryId`, `categoryName`, `colorHex`, `frequency` (`once`|`weekly`|`monthly`|`yearly`; `once` = one-time bill, deleted when paid), `nextDate` (local `YYYY-MM-DD`, the next due date), `anchorDay` (day of month it was first due, so a bill on the 31st does not drift to the 28th), `autoAdd` (bool, never true for `once`). Demo documents (local testing only) also carry `demo: true`. Expenses created from a bill carry `recurringId`; automatic ones have the fixed id `rec_<ruleId>_<date>`.
 
 **`categoryBudgets/{id}`**: `userId`, `categoryName`, `categoryId`, `colorHex`, `amount` (monthly limit). One per category; matched to expenses by category NAME (trimmed, case-insensitive) because entries keep a copy of the name and old entries may carry old ids. Calendar month, resets on the 1st, no rollover.
 
@@ -234,7 +239,7 @@ Auth user (uid) ──< people ──< transactions
 
 ### 7.3 Logging an expense (typical flow)
 1. Any tab → tap the centre **+** in the bottom bar → `QuickAdd` opens on **Expense** (amount field focused).
-2. Type the amount, tap a category chip (most used first, or "Log it again" for a repeated entry), choose Today / Yesterday / Pick date, optionally add a note and payment method, **Save**. A new category is created first (random colour).
+2. Type the amount, tap a category chip (most used first, or "Log it again" for a repeated entry), choose Today / Yesterday / Pick date, optionally add a note and payment method, **Save**. An expense dated in the future is saved as a one-time bill in Plan instead (§7.15). A new category is created first (random colour).
 3. `onAddExpense` → `addExpense` → `addDoc('expenses', {..., userId, date})`. The write is not awaited, so saving works offline; failures show a toast.
 4. `onSnapshot` fires → `useExpenses` state updates → Home, Activity and Insights re-aggregate (`useMemo`), so totals, charts and lists update instantly. If offline, the write is queued in Firestore's local cache and synced later.
 
@@ -259,7 +264,7 @@ The avatar menu exports **expenses** (grouped by year) on Home or **lend/borrow 
 - no monthly budget → **track**: "Spent in <month>", 7-day bars, comparison with the same days last month
 - budget and spent ≤ limit → **limit**: left to spend, progress bar, per-day allowance for the remaining days (excluding today), days left
 - spent > limit → **over**: "₹X over", calm dark-red card, reset date
-"Spent" counts only entries dated up to now. Entries dated later are "Coming up" (first two shown). "Log it again" shows the most repeated category + amount pairs (last 60 entries); tapping one opens `QuickAdd` pre-filled (`openAdd(preset)` via the outlet context). The streak is consecutive days with an entry, counting back from today or yesterday. "Set a monthly limit" and "Edit limit" use `LimitSheet` → `setBudget('monthly', n)`. Under the hero: the push opt-in card and the reminder / streak banners. Tapping the hero opens `/activity?view=charts` (Insights); the Edit limit button inside it does not. The avatar opens `AccountMenu` (dark mode, export, Settings, Trash, log out). The calendar month is used; a custom month start day is not built yet.
+"Spent" counts only entries dated up to now. Entries dated later are "Coming up" (first two shown); new expenses can no longer be future-dated (they become one-time bills), so this list holds older entries, money in and lend/borrow entries. "Log it again" shows the most repeated category + amount pairs (last 60 entries); tapping one opens `QuickAdd` pre-filled (`openAdd(preset)` via the outlet context). The streak is consecutive days with an entry, counting back from today or yesterday. "Set a monthly limit" and "Edit limit" use `LimitSheet` → `setBudget('monthly', n)`. Under the hero: the push opt-in card and the reminder / streak banners. Tapping the hero opens `/activity?view=charts` (Insights); the Edit limit button inside it does not. The avatar opens `AccountMenu` (dark mode, export, Settings, Trash, log out). The calendar month is used; a custom month start day is not built yet.
 
 ### 7.9 Activity (step 4)
 `Activity.jsx` merges expenses and money in (`toEntries`) and shows one period at a time: Week (Mon–Sun), Month, Year or a Custom from/to range, with previous/next arrows. `FiltersSheet` filters by type, category or source, payment method, amount range and sort order (active filters show as removable chips; the sheet's button shows the live match count). Entries are grouped by day with a daily total (or one flat list when sorted by amount). Only 30 rows show at first; "Show 30 more" reveals more, and paging resets when the period or filters change. Tap a row to edit it (same `QuickAdd` sheet in edit mode, with a delete button); swipe a row left for Edit / Delete. **Delete moves the entry to Trash** (see §7.10) and shows a 6-second Undo toast that restores it. Debt (lend/borrow) transactions are not shown here; they live under People. A **List | Insights** switch at the top changes the view (`?view=charts` in the URL, `replace` navigation so Back is not polluted); the period stays the same when switching, filters apply to the list only.
@@ -276,14 +281,14 @@ Deleting an expense or money-in entry only sets `deletedAt` (ISO timestamp) on t
 ### 7.14 Onboarding (step 8b)
 `Onboarding.jsx`, a full-screen overlay mounted by `AppShell`, shown once to a brand new account: no `settings` document and no expenses, money in, people or budgets, all loaded and unchanged for 1.2 s (so an existing user on a new device does not see it). Questions: Just track / Keep me within a limit (then the monthly amount, saved as the monthly budget) / do you lend or borrow (adds the People tab, default off). "Skip for now" saves track mode with People on. Existing users never see it and keep People on. The month start day is **not built**; the calendar month is used.
 
-### 7.15 Plan: recurring bills (step 9)
-`/plan` lists the person's recurring bills (`recurring` collection) sorted by next due date, each with a due label (Overdue by N days / Due today / Due tomorrow / In N days / date; `lib/recurring.js`), its repeat and whether it is automatic, plus "Due in the next 30 days" (every occurrence in the window, so a weekly bill counts four or five times). **Add bill** / tap a row opens `BillSheet` (name, amount, category, Weekly/Monthly/Yearly, next due date, "Add it automatically"; delete asks twice). Two ways a bill becomes an expense:
-- **Paid button** (bills that are not automatic): opens the normal add sheet filled in (`openAdd({kind:'expense', ..., recurringId})`, so the amount can be changed for varying bills). `AppShell.handleAddExpense` moves the bill to its next date (`advance`) when that expense is saved; cancelling the sheet changes nothing.
+### 7.15 Plan: bills (step 9) and the Plan page
+`/plan` is one page: summary tiles (monthly limit, budgeted, **bills left this calendar month**: overdue plus everything due up to the last day, `billsLeftInMonth`; `compactInr` shortens ₹5,00,000 to ₹5L), then the **Upcoming bills** and **Category budgets** sections (§7.16). Both sections are always visible (no toggle or accordion): each has a heading with a status line ("7 bills · Netflix due today", "8 budgets · 4 over", red when something needs attention), an Add button, and previews its **3 most relevant rows** (bills by due date, budgets most used first); side by side from 1024px. "Show all N" expands the rest in place. Bills: the list shows the person's bills (`recurring` collection) sorted by next due date, each with a due label (Overdue by N days / Due today / Due tomorrow / In N days / date; `lib/recurring.js`), its repeat and whether it is automatic, plus "Due in the next 30 days" (every occurrence in the window, so a weekly bill counts four or five times). **Add bill** / tap a row opens `BillSheet` (name, amount, category, One time / Weekly / Monthly / Yearly, next due date, "Log it automatically" (the app pays nothing, it only records the expense when the bill is due and the app is opened); delete asks twice). Two ways a bill becomes an expense:
+- **Paid button** (every bill, automatic ones too; paying early moves the bill on so it is never added twice): opens the normal add sheet filled in (`openAdd({kind:'expense', ..., recurringId})`, so the amount can be changed for varying bills). `AppShell.handleAddExpense` moves the bill to its next date (`advance`) when that expense is saved; cancelling the sheet changes nothing.
 - **Automatic bills**: once per app start, after data loads, `useRecurring.runDue` creates an expense for every missed due date (at most 12 per bill, the rest are skipped) in one batch with fixed ids `rec_<rule>_<date>` (so two devices cannot double one up and existing or trashed entries are never overwritten) and moves the bill to its next date; a toast says how many were added. Nothing runs on a server, so a bill is only added when the app is opened.
-Home shows a card for bills (not automatic ones) that are overdue or due within 3 days, linking to Plan. Month ends: a monthly bill on the 29th to 31st falls on the last day of shorter months and returns to its day.
+**One-time bills:** `frequency: 'once'`, never automatic; paying one (`advance`) deletes it. They are created when an expense with a future date is saved from the Add sheet (note: "Not paid yet? It will be saved as an upcoming bill... Already paid? Pick Today."), or by choosing One time in the bill sheet. Nothing unpaid counts as spent or in a category budget. Editing an existing future-dated expense keeps it an expense. Home shows a card for bills (not automatic ones) that are overdue or due within 7 days, linking to Plan. Month ends: a monthly bill on the 29th to 31st falls on the last day of shorter months and returns to its day.
 
 ### 7.16 Category budgets (step 10)
-Plan has a **Bills | Budgets** switch (`?view=budgets`, `replace` navigation, same pattern as Activity). The Budgets view (`BudgetsView`) lists one row per category budget for the calendar month: "₹X left" or "₹X over", a progress bar (indigo, gold from 85%, red when over), "₹spent of ₹limit" and the percentage; rows are sorted most-used-up first. A summary card shows the total budgeted, a note when it exceeds the monthly limit ("allowed, but flagged"), and the spending in categories without a budget. `BudgetSheet` adds (category chips for categories that have no budget yet) or edits (change amount, Remove budget with a second tap). Going over never blocks anything. `lib/categoryBudgets.js` counts only expenses dated up to now in the current month and matches by category name. **Home** shows a card when any category is at 85% or more or over ("Food budget is 90% used", "and N more") linking to the Budgets view; nothing shows when all is fine. Not built: rollover of unspent money (kept off on purpose), per-category weekly budgets.
+The **Category budgets** section of Plan (`BudgetsView`; `/plan?view=budgets` opens Plan with it open and scrolled into view) lists one row per category budget for the calendar month: "₹X left" or "₹X over", a progress bar (indigo, gold from 85%, red when over) and "₹spent of ₹limit"; rows are sorted most-used-up first. The only note kept is a red warning when budgets add up to more than the monthly limit (`budgetSummary` still computes `unassigned` and `unbudgetedSpent`, no longer shown). **Tapping a row opens `BudgetDetailSheet`**: the status, bar and this month's entries for that category (latest 10, matched by category name via `monthEntries`, up to now); its **Change limit or remove** button opens `BudgetSheet` (edit, shows the amount spent, "Monthly limit" label, Remove with a second tap). An unpaid bill is not counted in a category's spent until it is paid. `BudgetSheet` adds (category chips for categories that have no budget yet) or edits (change amount, Remove budget with a second tap). Going over never blocks anything. `lib/categoryBudgets.js` counts only expenses dated up to now in the current month and matches by category name. **Home** shows a card when any category is at 85% or more or over ("Food budget is 90% used", "and N more") linking to the budgets section; nothing shows when all is fine. Not built: rollover of unspent money (kept off on purpose), per-category weekly budgets.
 
 ### 7.12 Insights (step 7)
 `InsightsView` (`components/activity/InsightsView.jsx`) is the "Insights" view of the Activity page (`/activity?view=charts`; the old `/insights` address redirects there; Home links to it too). It receives the period window and the data from Activity. `lib/insights.js` holds the logic:
@@ -373,7 +378,9 @@ npm run dev            # http://localhost:5173 (SW is not active in dev)
 npm run build          # outputs dist/ (+ sw.js, manifest.webmanifest)
 npm run preview        # serve the production build locally (test PWA here)
 npm run lint
+npm test               # Vitest, pure logic and demo data integrity
 ```
+Local-only: in `npm run dev` Settings shows **Developer tools** (load / remove demo data); `import.meta.env.DEV` removes it from production builds. It writes to the Firebase project the local copy points at, so use a test account.
 **Deploy:** push to `main` on GitHub → Vercel builds (`vite build`, output `dist`) and publishes to https://fund-evde.vercel.app. No env vars needed. `vercel.json` rewrites all paths to `/index.html` (static files still win) so deep links like `/person/abc` survive a refresh.
 
 Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the repo are stale logs from an old failed build and can be deleted.
@@ -398,10 +405,10 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 - The Login screen lacks some dark-mode styling.
 - Entries created before the built-ins were stored keep ids like `default-0`; the Activity category filter matches by id, so it will not match those older entries after the list is stored (Insights groups by name and is unaffected).
 - Single ~1.15 MB JS bundle; `oneSignal.js` is both statically and dynamically imported; add route-level `lazy()` splitting.
-- No tests, no CI lint step, README is the Vite template.
+- Vitest covers the pure logic (`npm test`, 75 tests); no UI tests, no CI lint step, README is the Vite template. Pre-existing lint errors: `AuthContext.jsx` (react-refresh) and 3 setState-in-effect in `useExpenses.js` (mock-mode lines).
 - Currency/locale hard-coded to INR / en-IN.
 
-**Ideas:** recurring expenses, edit entries, search/filter, import CSV, multi-currency, shared/group expenses, category budgets, monthly summary email/push.
+**Ideas / later:** accounts and transfers, splits and groups, regional languages, rollover, multi-currency, exclude-from-budget toggle, month start day, "bills still due" hint under budgets, monthly summary email/push.
 
 ---
 
@@ -410,8 +417,9 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 Newest first. Add an entry for every meaningful change.
 
 ### 2026-12-11
-- **Plan on phones is an accordion:** two tappable header cards ("Upcoming bills", "Category budgets") each with a status line (e.g. "7 bills · Netflix due today", "8 budgets · 3 over"); one section is always open (only the closed one shows an arrow; tapping it switches; the page is never empty). Summary tiles use `compactInr` (₹5L, ₹1.25Cr) so big numbers fit. The one needing attention opens by default (overdue/due-today bills, else over-budget categories, else bills); not remembered between visits. `lg` and up: both always open, side by side, headers are plain headings. Budget notes (unassigned limit, unbudgeted spending) moved into the budgets section. Demo data skips a budget for any category that already has a real one.
-- **Plan is one page** (no Bills | Budgets toggle): a summary strip (monthly limit, budgeted, bills due in 30 days), then **Upcoming bills** and **Category budgets** sections (side by side from 1024px). Each previews 4 rows with "Show all N", has its own Add button and empty state. `Plan.jsx` loads the data once and passes it to `components/plan/BillsView.jsx` and `BudgetsView.jsx`; `SectionHeader.jsx` is shared. `/plan?view=budgets` now scrolls to the budgets section (Home's budget card uses it).
+- **Plan refinements:** the bills tile is now **Bills left in <month>** (calendar month, not rolling 30 days); tapping a budget row shows that category's spending this month (`BudgetDetailSheet`) with a button to change the limit; budget rows lost the percentage and the two bookkeeping notes; **Paid** now shows on every bill; the auto switch is "Log it automatically" (records the expense when due, pays nothing).
+- **Plan (final form):** one page, both sections always visible, 3 preview rows each with "Show all N", compact rows, status line under each heading, summary tiles with `compactInr`. An accordion (one section open at a time) was built and replaced the same day: hiding half the page cost a tap and the open/closed rules confused people. `/plan?view=budgets` scrolls to the budgets section. Demo data skips a budget for any category that already has a real one.
+- **Plan is one page** (no Bills | Budgets toggle): a summary strip (monthly limit, budgeted, bills due in 30 days), then **Upcoming bills** and **Category budgets** sections (side by side from 1024px). Each previews 3 rows with "Show all N", has its own Add button and empty state. `Plan.jsx` loads the data once and passes it to `components/plan/BillsView.jsx` and `BudgetsView.jsx`; `SectionHeader.jsx` is shared. `/plan?view=budgets` now scrolls to the budgets section (Home's budget card uses it).
 - **One-time bills:** `recurring` frequency `once`. Adding a **new expense dated in the future** in the Add sheet now saves it as a one-time bill in Plan (reminder, Paid button) instead of a future-dated expense, so nothing unpaid counts as spent. Paying a one-time bill adds the expense and deletes the bill (`advance`). One-time bills are never auto-added. Home's bills card now looks 7 days ahead (was 3). Editing an existing future-dated entry still keeps it an expense (counts from its date). Old future-dated entries still show under Coming up.
 - Desktop layout: `Sidebar`, `navItems`, two-column Home, wider centred pages, N shortcut (see 7.17).
 - Local-only Developer tools in Settings (`import.meta.env.DEV`): load/remove demo data (`lib/demoData.js`, `lib/demoSeed.js`), absent from production builds. Demo documents carry `demo: true`.

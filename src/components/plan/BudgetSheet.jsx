@@ -41,7 +41,12 @@ export const BudgetSheet = ({ row, categories, budgets, onSave, onDelete, onClos
           <h2 className="text-lg font-bold">{row ? `${row.name} budget` : 'Add a budget'}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-app"><X size={20} /></button>
         </div>
-        <p className="mt-1 text-sm text-muted">Monthly. Resets on the 1st. Going over never blocks you, it just turns red.</p>
+        <p className="mt-1 text-sm text-muted">
+          {row
+            ? `You have spent ${formatInr(row.spent)} on ${row.name} this month. Change the limit below, or remove the budget.`
+            : 'How much do you want to spend on this category each month?'}
+          {' '}The count restarts on the 1st. Going over only turns it red, nothing is blocked.
+        </p>
 
         {!row && (
           free.length === 0 ? (
@@ -66,7 +71,8 @@ export const BudgetSheet = ({ row, categories, budgets, onSave, onDelete, onClos
           )
         )}
 
-        <div className="mt-5 flex items-baseline gap-2">
+        <div className="mb-1 mt-5 text-xs font-bold uppercase tracking-wide text-muted">Monthly limit</div>
+        <div className="flex items-baseline gap-2">
           <span className="text-4xl font-extrabold text-muted">&#8377;</span>
           <input
             autoFocus

@@ -120,10 +120,10 @@ export const BillSheet = ({ rule, onSave, onDelete, onClose }) => {
         ) : (
           <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-line p-3.5">
             <span className="min-w-0">
-              <span className="block text-sm font-bold">Add it automatically</span>
-              <span className="block text-xs text-muted">Good for fixed bills like rent. Leave off for bills that change, and tap Paid when you pay.</span>
+              <span className="block text-sm font-bold">Log it automatically</span>
+              <span className="block text-xs text-muted">Nothing is paid by this app. On the due date it only records the expense for you, when you open the app. Good for bills that already leave your account on their own (UPI AutoPay, standing instruction). Otherwise leave it off and tap Paid when you pay.</span>
             </span>
-            <Switch checked={autoAdd} onChange={setAutoAdd} label="Add automatically" />
+            <Switch checked={autoAdd} onChange={setAutoAdd} label="Log automatically" />
           </div>
         )}
 

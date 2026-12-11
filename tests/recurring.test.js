@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ONCE_DONE, dueLabel, dueOccurrences, dueSoon, nextOccurrence, totalDue } from '../src/lib/recurring.js';
+import { ONCE_DONE, billsLeftInMonth, endOfMonth, dueLabel, dueOccurrences, dueSoon, nextOccurrence, totalDue } from '../src/lib/recurring.js';
 
 describe('nextOccurrence', () => {
   it('keeps a month-end bill on its anchor day', () => {
@@ -63,5 +63,25 @@ describe('labels and totals', () => {
       { name: 'c', nextDate: '2026-12-12', autoAdd: false },
     ];
     expect(dueSoon(rules, '2026-12-10', 3).map((r) => r.name)).toEqual(['c']);
+  });
+});
+
+describe('bills left in the calendar month', () => {
+  const rules = [
+    { nextDate: '2026-12-08', frequency: 'monthly', amount: 1000 },  // overdue: counts
+    { nextDate: '2026-12-20', frequency: 'weekly', amount: 100 },    // 20th and 27th
+    { nextDate: '2027-01-05', frequency: 'monthly', amount: 5000 },  // next month: not counted
+    { nextDate: '2026-12-31', frequency: 'once', amount: 300 },      // last day: counts
+  ];
+  it('finds the last day of the month', () => {
+    expect(endOfMonth('2026-12-10')).toBe('2026-12-31');
+    expect(endOfMonth('2028-02-10')).toBe('2028-02-29');
+  });
+  it('counts overdue bills and every date up to month end, but not next month', () => {
+    expect(billsLeftInMonth(rules, '2026-12-10')).toEqual({ total: 1000 + 200 + 300, count: 3 });
+  });
+  it('is empty when nothing is left', () => {
+    expect(billsLeftInMonth([{ nextDate: '2027-01-02', frequency: 'monthly', amount: 50 }], '2026-12-31')).toEqual({ total: 0, count: 0 });
+    expect(billsLeftInMonth([], '2026-12-10')).toEqual({ total: 0, count: 0 });
   });
 });

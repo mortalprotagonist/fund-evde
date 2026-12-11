@@ -46,10 +46,9 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 - [ ] Trash and restore a **lend/borrow** entry: the person's balance changes and changes back.
 
 ## 5a. Plan page layout
-- [ ] One page, no toggle: summary tiles (monthly limit, budgeted, bills in 30 days), then Upcoming bills and Category budgets.
-- [ ] Phone: two header cards with status lines; tapping one opens it and closes the other; only the closed section shows an arrow; the open one has none and does nothing when tapped (never an empty page). A limit of ₹5,00,000 shows as ₹5L in the tile. The Add button shows only on the open section.
-- [ ] The section that needs attention opens first (demo: Netflix due today / Electricity overdue opens Bills; clear them and an over-budget category opens Budgets).
-- [ ] Each section shows 4 rows with "Show all N" (demo data has 7 bills and 5 budgets); it expands and collapses in place.
+- [ ] One page, no toggle: summary tiles (monthly limit, budgeted, bills left this month: overdue + due until the last day of the month; later bills are not in it), then Upcoming bills and Category budgets.
+- [ ] Both sections are visible on a phone with no toggle; each heading has a status line (red for overdue / over budget).
+- [ ] Each section shows 3 rows with "Show all N" (demo data has 8 bills and 5 budgets); it expands and collapses in place.
 - [ ] Empty account: both sections show a friendly empty state with an Add button.
 - [ ] Home budget card opens Plan scrolled to Category budgets.
 - [ ] 1024px and wider: the two sections sit side by side; narrower: stacked.
@@ -63,11 +62,12 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 - [ ] Remove demo data: the gym expenses it created automatically are also removed.
 
 ## 6. Plan: Category budgets section
-- [ ] Food ~95% used (near), Entertainment over (red), Travel and Health comfortable, Pets 0.
-- [ ] Summary shows total budgeted (23,300), unbudgeted spending, and "ₓ of your monthly limit is not given to a category" when the limit is higher.
-- [ ] Lower the monthly limit below 23,300: the summary warns that budgets exceed the limit.
-- [ ] Add a budget for a category you have not used; edit one; delete one.
-- [ ] Rename-style check: add an expense in category " food " (with spaces): Food budget spend rises.
+- [ ] Rows show status ("₹X over" / "₹X left"), a bar and "₹spent of ₹limit" (no percentage). A red line appears only when budgets exceed the monthly limit.
+- [ ] Tap a row (e.g. Entertainment): a sheet lists this month's entries for that category, newest first, with the total and bar on top; more than 10 shows "and N earlier this month".
+- [ ] Entry with category " FOOD " (spaces/capitals) appears under Food. Future-dated and last month's entries do not.
+- [ ] "Change limit or remove" opens the edit screen: shows what was spent, a "Monthly limit" field, Save, and Remove (second tap confirms).
+- [ ] Add a budget for an unused category; lower the monthly limit below the total budgeted: the red warning appears.
+- [ ] Demo data after Remove + Load again: Food near its limit, Entertainment over, Travel/Health comfortable, Pets unused, no duplicate rows.
 
 ## 7. People (lend / borrow)
 - [ ] Asha: settled (0), history shows lend 5,000 and two repayments.

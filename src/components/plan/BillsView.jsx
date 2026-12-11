@@ -6,7 +6,7 @@ import { formatInr } from '../../lib/quickAdd';
 import { FREQUENCIES, dueLabel } from '../../lib/recurring';
 import { toast } from '../../lib/toast';
 
-const PREVIEW = 4;
+const PREVIEW = 3;
 const TONE = {
   late: 'bg-money-out/10 text-money-out',
   soon: 'bg-brand-soft text-brand-ink',
@@ -15,7 +15,7 @@ const TONE = {
 const freqLabel = (key) => FREQUENCIES.find((f) => f.key === key)?.label.toLowerCase() || key;
 
 // The "Upcoming bills" section of Plan. Data comes from Plan so both sections share one load.
-export const BillsView = ({ rules, loading, today, open, onToggle, addRule, updateRule, deleteRule, onPaid }) => {
+export const BillsView = ({ rules, loading, today, addRule, updateRule, deleteRule, onPaid }) => {
   const [sheet, setSheet] = useState(null); // null | 'new' | rule
   const [all, setAll] = useState(false);
   const shown = all ? rules : rules.slice(0, PREVIEW);
@@ -38,9 +38,9 @@ export const BillsView = ({ rules, loading, today, open, onToggle, addRule, upda
 
   return (
     <section id="bills" aria-label="Upcoming bills" className="flex scroll-mt-4 flex-col gap-3">
-      <SectionHeader title="Upcoming bills" meta={meta} alert={alert} open={open} onToggle={onToggle} onAdd={() => setSheet('new')} addLabel="Add bill" />
+      <SectionHeader title="Upcoming bills" meta={meta} alert={alert} onAdd={() => setSheet('new')} addLabel="Add bill" />
 
-      <div className={open ? 'flex flex-col gap-3' : 'hidden lg:flex lg:flex-col lg:gap-3'}>
+      <div className="flex flex-col gap-3">
 
       {loading ? (
         <div className="h-32 animate-pulse rounded-2xl bg-line" aria-hidden="true" />
@@ -56,10 +56,10 @@ export const BillsView = ({ rules, loading, today, open, onToggle, addRule, upda
           {shown.map((r) => {
             const due = dueLabel(r.nextDate, today);
             return (
-              <div key={r.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
+              <div key={r.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2.5">
                 <button type="button" onClick={() => setSheet(r)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`Edit ${r.name}`}>
                   <span
-                    className="flex h-11 w-11 flex-none items-center justify-center rounded-xl text-base font-extrabold"
+                    className="flex h-10 w-10 flex-none items-center justify-center rounded-xl text-base font-extrabold"
                     style={{ backgroundColor: `${r.colorHex || '#4F46E5'}22`, color: r.colorHex || '#4F46E5' }}
                   >
                     {(r.name[0] || '?').toUpperCase()}
@@ -68,14 +68,12 @@ export const BillsView = ({ rules, loading, today, open, onToggle, addRule, upda
                     <span className="block truncate text-sm font-bold text-ink">{r.name}</span>
                     <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
                       <span className={`rounded-md px-1.5 py-0.5 font-bold ${TONE[due.tone]}`}>{due.text}</span>
-                      <span className="truncate">{freqLabel(r.frequency)}{r.autoAdd ? ' · auto' : ''}</span>
+                      <span className="truncate">{freqLabel(r.frequency)}{r.autoAdd ? ' · logs itself' : ''}</span>
                     </span>
                   </span>
                   <span className="text-[15px] font-bold text-ink">{formatInr(r.amount)}</span>
                 </button>
-                {!r.autoAdd && (
-                  <button type="button" onClick={() => onPaid(r)} className="h-10 flex-none rounded-xl border border-brand px-3.5 text-xs font-bold text-brand-ink">Paid</button>
-                )}
+                <button type="button" onClick={() => onPaid(r)} className="h-10 flex-none rounded-xl border border-brand px-3.5 text-xs font-bold text-brand-ink">Paid</button>
               </div>
             );
           })}

@@ -77,6 +77,26 @@ export const dueLabel = (nextDate, today = localDateStr()) => {
 export const dueSoon = (rules, today = localDateStr(), days = 3) =>
   sortRules(rules).filter((r) => !r.autoAdd && daysBetween(today, r.nextDate) <= days);
 
+// Last day of the month `dateStr` is in, as YYYY-MM-DD.
+export const endOfMonth = (dateStr) => {
+  const d = parse(dateStr);
+  return localDateStr(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+};
+
+// What is still to pay this calendar month: overdue bills plus everything due up to the last day of the month.
+// `count` is the number of bills with something left to pay.
+export const billsLeftInMonth = (rules, today = localDateStr()) => {
+  const end = endOfMonth(today);
+  let total = 0;
+  let count = 0;
+  rules.forEach((r) => {
+    const n = occurrencesUntil(r, end).length;
+    if (n > 0) count += 1;
+    total += n * (Number(r.amount) || 0);
+  });
+  return { total, count };
+};
+
 // Total of everything falling due from today up to `days` days ahead (overdue bills included once per missed date).
 export const totalDue = (rules, today = localDateStr(), days = 30) => {
   const end = localDateStr(new Date(parse(today).getTime() + days * 86400000));
