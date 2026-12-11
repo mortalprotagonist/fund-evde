@@ -11,6 +11,8 @@ import { ManageList } from '../components/settings/ManageList';
 import { LimitSheet } from '../components/shell/LimitSheet';
 import { useBudgets, useCategories, useIncomeSources, useExpenses, useIncomes } from '../hooks/useExpenses';
 import { formatInr } from '../lib/quickAdd';
+import { categoryImpact } from '../lib/categoryBudgets';
+import { useCategoryBudgets } from '../hooks/useCategoryBudgets';
 import { exportExpenseCSV } from '../lib/exportCsv';
 import { deleteAllUserData, clearLocalData } from '../lib/accountData';
 import { toast } from '../lib/toast';
@@ -32,6 +34,7 @@ export const Settings = () => {
   const { incomes } = useIncomes();
   const { settings, saveSettings } = useOutletContext();
   const { budgets, setBudget, deleteBudget } = useBudgets();
+  const { budgets: catBudgets, deleteBudget: deleteCatBudget } = useCategoryBudgets();
   const [limitOpen, setLimitOpen] = useState(false);
   const limit = budgets.find((b) => b.timeFrame === 'monthly')?.amount || 0;
   // Developer tools exist only when running locally (npm run dev). import.meta.env.DEV is false in a production
@@ -62,6 +65,20 @@ export const Settings = () => {
   const [deleting, setDeleting] = useState(false);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Deleting a category also removes its monthly budget (a limit for a missing category means nothing).
+  // Past entries are never touched.
+  const removeCategory = async (id) => {
+    const cat = categories.find((c) => c.id === id);
+    const { budget } = categoryImpact(cat?.name, expenses, catBudgets);
+    await deleteCategory(id);
+    if (budget) await deleteCatBudget(budget.id);
+  };
+  const categoryNote = (c) => {
+    const { count, total, budget } = categoryImpact(c.name, expenses, catBudgets);
+    const entries = count === 0 ? 'It has no entries.' : `It has ${count} ${count === 1 ? 'entry' : 'entries'} (${formatInr(total)}). They stay in your history.`;
+    return budget ? `${entries} Its ${formatInr(budget.amount)} monthly budget will be removed.` : entries;
+  };
 
   const guard = (fn, msg) => async (...a) => {
     try { return await fn(...a); } catch { toast.error(msg); return undefined; }
@@ -143,10 +160,11 @@ export const Settings = () => {
 
       <ManageList
         title="Categories"
-        hint="Used when you log an expense. Deleting one does not change past entries."
+        hint="Used when you log an expense. Deleting one keeps past entries, but removes its budget."
         items={categories} loading={cLoading} label="category"
         onAdd={guard(addCategory, 'Could not add it. Try again.')}
-        onDelete={guard(deleteCategory, 'Could not delete it. Try again.')}
+        onDelete={guard(removeCategory, 'Could not delete it. Try again.')}
+        confirmNote={categoryNote}
       />
       <ManageList
         title="Money-in sources"

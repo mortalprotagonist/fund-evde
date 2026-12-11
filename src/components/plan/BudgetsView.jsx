@@ -57,14 +57,14 @@ export const BudgetsView = ({ categories, budgets, rows, loading, summary, month
                     onClick={() => navigate(`/activity?category=${encodeURIComponent(r.name)}`)}
                     aria-label={`See ${r.name} spending this month`}
                     title="See spending"
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-line text-muted hover:bg-app hover:text-brand"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-line text-muted hover:bg-app hover:text-brand"
                   ><List size={17} aria-hidden="true" /></button>
                   <button
                     type="button"
                     onClick={() => setSheet(r)}
                     aria-label={`Edit ${r.name} budget`}
                     title="Edit budget"
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-line text-muted hover:bg-app hover:text-brand"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-line text-muted hover:bg-app hover:text-brand"
                   ><Pencil size={16} aria-hidden="true" /></button>
                 </span>
               </div>

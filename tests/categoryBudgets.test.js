@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetRows, budgetSummary, needsAttention } from '../src/lib/categoryBudgets.js';
+import { budgetRows, budgetSummary, categoryImpact, needsAttention } from '../src/lib/categoryBudgets.js';
 
 const now = new Date(2026, 11, 10, 15, 0, 0);
 const day = (d, mo = 11) => new Date(2026, mo, d, 12).toISOString();
@@ -51,5 +51,18 @@ describe('budgetSummary', () => {
   });
   it('has no opinion when there is no monthly limit', () => {
     expect(budgetSummary(rows, expenses, 0, now)).toMatchObject({ exceedsLimit: false, unassigned: 0 });
+  });
+});
+
+describe('categoryImpact', () => {
+  const budgets = [{ id: 'a', categoryName: 'Food', amount: 3000 }];
+  it('counts entries by name (ignoring case and spaces) and finds the budget', () => {
+    const r = categoryImpact(' FOOD ', expenses, budgets);
+    expect(r.count).toBe(4);
+    expect(r.total).toBe(8377);
+    expect(r.budget.id).toBe('a');
+  });
+  it('handles a category with no entries and no budget', () => {
+    expect(categoryImpact('Rent', expenses, budgets)).toEqual({ count: 0, total: 0, budget: null });
   });
 });

@@ -60,3 +60,14 @@ export const budgetSummary = (rows, expenses, monthlyLimit = 0, now = new Date()
 };
 
 export const needsAttention = (rows) => rows.filter((r) => r.state !== 'ok');
+
+// What deleting a category touches: its entries stay, only its budget goes. Matched by name, like budgets.
+export const categoryImpact = (name, expenses, budgets) => {
+  const key = nameKey(name);
+  const mine = expenses.filter((e) => nameKey(e.categoryName) === key);
+  return {
+    count: mine.length,
+    total: Math.round(mine.reduce((s, e) => s + (Number(e.amount) || 0), 0) * 100) / 100,
+    budget: budgets.find((b) => nameKey(b.categoryName) === key) || null,
+  };
+};

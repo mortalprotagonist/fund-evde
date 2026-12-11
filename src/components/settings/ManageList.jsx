@@ -6,7 +6,7 @@ const randomColor = () => COLORS[Math.floor(Math.random() * COLORS.length)];
 
 // A simple list with add and delete, used for categories and income sources.
 // Deleting never changes past entries: they keep their own name and colour.
-export const ManageList = ({ title, hint, items, loading, onAdd, onDelete, label }) => {
+export const ManageList = ({ title, hint, items, loading, onAdd, onDelete, label, confirmNote }) => {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmId, setConfirmId] = useState(null);
@@ -36,17 +36,18 @@ export const ManageList = ({ title, hint, items, loading, onAdd, onDelete, label
       ) : (
         <ul className="mt-3 flex flex-col">
           {items.map((i) => (
-            <li key={i.id} className="flex min-h-12 items-center gap-3 border-t border-line first:border-t-0">
+            <li key={i.id} className="flex min-h-12 flex-wrap items-center gap-x-3 border-t border-line first:border-t-0">
               <span className="h-3 w-3 flex-none rounded-full" style={{ backgroundColor: i.colorHex }} />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{i.name}</span>
               {confirmId === i.id ? (
-                <span className="flex items-center gap-1">
+                <span className="flex flex-none items-center gap-1">
                   <button type="button" disabled={busy} onClick={() => remove(i.id)} className="h-9 rounded-lg px-3 text-xs font-bold text-money-out">Delete</button>
                   <button type="button" onClick={() => setConfirmId(null)} className="h-9 rounded-lg px-3 text-xs font-bold text-muted">Keep</button>
                 </span>
               ) : (
                 <button type="button" aria-label={`Delete ${i.name}`} onClick={() => setConfirmId(i.id)} className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-app"><X size={16} /></button>
               )}
+              {confirmId === i.id && confirmNote && <p className="basis-full pb-3 text-xs text-muted">{confirmNote(i)}</p>}
             </li>
           ))}
         </ul>

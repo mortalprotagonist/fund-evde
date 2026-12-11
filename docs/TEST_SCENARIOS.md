@@ -63,9 +63,9 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 
 ## 6. Plan: Category budgets section
 - [ ] Rows show status ("₹X over" / "₹X left"), a bar and "₹spent of ₹limit" (no percentage). A red line appears only when budgets exceed the monthly limit.
-- [ ] Tap a row (e.g. Entertainment): a sheet lists this month's entries for that category, newest first, with the total and bar on top; more than 10 shows "and N earlier this month".
-- [ ] Entry with category " FOOD " (spaces/capitals) appears under Food. Future-dated and last month's entries do not.
-- [ ] "Change limit or remove" opens the edit screen: shows what was spent, a "Monthly limit" field, Save, and Remove (second tap confirms).
+- [ ] Each row has a list icon and a pencil icon; tapping the rest of the card does nothing.
+- [ ] List icon (e.g. Food): Activity opens on this month with a "Food" chip; only Food expenses show (including the entry with category " FOOD "); the chip's x or Clear all removes it.
+- [ ] Pencil: the edit screen shows what was spent this month, a "Monthly limit" field, Save, and Remove (second tap confirms).
 - [ ] Add a budget for an unused category; lower the monthly limit below the total budgeted: the red warning appears.
 - [ ] Demo data after Remove + Load again: Food near its limit, Entertainment over, Travel/Health comfortable, Pets unused, no duplicate rows.
 
@@ -98,3 +98,8 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 
 ## 11. Cleanup
 - [ ] Remove demo data: counts shown; your real entries (if any) are untouched; demo people, bills, budgets are gone; categories created by the demo are gone.
+
+## Deleting a category
+- [ ] Settings > Categories > x on a category with a budget: the note lists its entry count, total, and that the budget will be removed; entries stay.
+- [ ] After Delete: the budget is gone from Plan; the entries are still in Activity.
+- [ ] A category with no budget and no entries just says it has no entries.
