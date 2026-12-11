@@ -1,21 +1,17 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { formatInr } from '../../lib/quickAdd';
 import { nameKey } from '../../lib/categoryBudgets';
 import { useInsightsData } from '../../hooks/useInsightsData';
-import { Card } from './InsightsParts';
 
 // The top of Activity: summary card and top categories for the chosen period. The charts live on their own
 // screen (InsightsDetails), reached with "More insights".
 export const InsightsView = ({ type, win, expenses, incomes, ready, activeCategory = '', onPickCategory, onMore }) => {
   const data = useInsightsData(type, win, expenses, incomes);
-  const [showAllCats, setShowAllCats] = useState(false);
   const { t, cmp } = data;
 
   // The list below shows the empty state, so nothing is drawn here when there is nothing to show.
   if (!ready || data.empty) return null;
-
-  const cats = showAllCats ? data.cats : data.cats.slice(0, 4);
 
   return (
     <>
@@ -38,46 +34,34 @@ export const InsightsView = ({ type, win, expenses, incomes, ready, activeCatego
       </section>
 
       {t.out > 0 && (
-        <Card title="Where it went" label="Spending by category">
-          {onPickCategory && <p className="-mt-2 mb-1 text-xs text-muted">Tap a category to see its entries below.</p>}
-          <ul className="flex flex-col">
-            {cats.map((c) => {
+        <section aria-label="Spending by category" className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-3 px-1">
+            <h2 className="text-[15px] font-bold text-ink">Where it went</h2>
+            {onPickCategory && <span className="text-xs text-muted">Tap to filter the list</span>}
+          </div>
+          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 hide-scrollbar lg:-mx-8 lg:px-8">
+            {data.cats.map((c) => {
               const pickable = onPickCategory && c.id !== '__other';
               const on = activeCategory && nameKey(activeCategory) === nameKey(c.name);
               const body = (
                 <>
-                  <span className="h-3 w-3 flex-none rounded-full" style={{ backgroundColor: c.colorHex }} />
-                  <span className="min-w-0 flex-1 text-left">
-                    <span className="flex justify-between gap-2 text-sm"><span className="truncate font-semibold text-ink">{c.name}</span><b className="text-ink">{formatInr(c.amount)}</b></span>
-                    <span className="mt-1 flex items-center gap-2">
-                      <span className="h-1.5 flex-1 overflow-hidden rounded bg-line"><span className="block h-1.5 rounded" style={{ width: `${c.pct}%`, backgroundColor: c.colorHex }} /></span>
-                      <span className="w-9 text-right text-xs text-muted">{c.pct}%</span>
-                    </span>
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                    <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: c.colorHex }} />
+                    <span className="max-w-[110px] truncate">{c.name}</span>
                   </span>
+                  <span className="mt-1 block text-[15px] font-extrabold text-ink">{formatInr(c.amount)}</span>
+                  <span className="text-xs text-muted">{c.pct}% of spending</span>
                 </>
               );
-              return (
-                <li key={c.id} className="border-b border-line last:border-b-0">
-                  {pickable ? (
-                    <button
-                      type="button"
-                      aria-pressed={Boolean(on)}
-                      onClick={() => onPickCategory(on ? '' : c.name)}
-                      className={`-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2 ${on ? 'bg-brand-soft' : 'hover:bg-app'}`}
-                    >{body}</button>
-                  ) : (
-                    <div className="flex min-h-12 items-center gap-3 py-2">{body}</div>
-                  )}
-                </li>
+              const base = `flex-none rounded-2xl border px-3 py-2.5 text-left ${on ? 'border-brand bg-brand-soft' : 'border-line bg-surface'}`;
+              return pickable ? (
+                <button key={c.id} type="button" aria-pressed={Boolean(on)} onClick={() => onPickCategory(on ? '' : c.name)} className={base}>{body}</button>
+              ) : (
+                <div key={c.id} className={base}>{body}</div>
               );
             })}
-          </ul>
-          {data.cats.length > 4 && (
-            <button type="button" onClick={() => setShowAllCats((v) => !v)} className="mt-1 h-10 w-full text-sm font-bold text-brand-ink">
-              {showAllCats ? 'Show fewer' : `Show all ${data.cats.length}`}
-            </button>
-          )}
-        </Card>
+          </div>
+        </section>
       )}
 
       <button

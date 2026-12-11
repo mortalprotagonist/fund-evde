@@ -105,10 +105,10 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 - [ ] A category with no budget and no entries just says it has no entries.
 
 ## Activity (one page)
-- [ ] No List | Insights switch. Order: period bar, summary card, top 4 categories, More insights, Filters, list.
+- [ ] No List | Insights switch. Order: period bar, summary card, category chips, More insights, Filters, list.
 - [ ] Spent and In in the list header equal the summary card; future-dated entries show as Planned / Expected instead.
 - [ ] Tap a category: the list filters to it, scrolls into view, and a chip appears; tap it again (or the chip x) to clear.
-- [ ] Show all N expands the categories. More insights opens a full screen (back arrow, its own period bar) with split chart, bars, highlights, money in; Back returns to Activity on the same period (try Year, then More insights, then Back).
+- [ ] The categories are a sideways-swipe strip of chips (name, amount, share); More insights opens a full screen (back arrow, its own period bar) with split chart, bars, highlights, money in; Back returns to Activity on the same period (try Year, then More insights, then Back).
 - [ ] Scroll down: the Filters row stays at the top and also shows the period with arrows; the arrows change the period.
 - [ ] Search icon: type a name, a category or an amount: results come from all dates, summary and period bar are hidden, clear brings them back.
 - [ ] Tap the Activity tab while scrolled down: jumps to the top. Opening any page starts at the top.
