@@ -114,3 +114,5 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 - [ ] Tap the Activity tab while scrolled down: jumps to the top. Opening any page starts at the top.
 - [ ] From Home (hero or See all) and Plan (list icon) a back arrow appears and returns there; from the bottom bar there is none.
 - [ ] Empty period: only the list's empty message shows (no blank charts).
+- [ ] Category chips: a fade shows on the right while more chips are hidden and disappears at the end; the first time in a session the row slides slightly and settles back (not with reduced motion on).
+- [ ] Insights screen: a By category card lists every category with bar and percentage, under the split chart.

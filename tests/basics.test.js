@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanAmount, compactInr, dateStrToISO, formatInr, localDateStr, recentRepeats, setAmountsHidden, sortByUsage } from '../src/lib/quickAdd.js';
 import { netSummary, personStatus, visiblePeople } from '../src/lib/people.js';
-import { heroSizeClass, homeStats } from '../src/lib/homeStats.js';
+import { donutSizeClass, heroSizeClass, homeStats } from '../src/lib/homeStats.js';
 
 describe('quick add helpers', () => {
   it('cleans amounts to digits and two decimals', () => {
@@ -85,5 +85,13 @@ describe('heroSizeClass', () => {
     expect(heroSizeClass('₹1,150')).toBe('text-[52px]');
     expect(heroSizeClass('₹4,61,485.25')).toBe('text-[34px]');
     expect(heroSizeClass('₹1,00,00,000.50 over')).toBe('text-[26px]');
+  });
+});
+
+describe('donutSizeClass', () => {
+  it('shrinks the donut total as it gets longer', () => {
+    expect(donutSizeClass('₹1,150')).toBe('text-xl');
+    expect(donutSizeClass('₹2,59,182.75')).toBe('text-[15px]');
+    expect(donutSizeClass('₹1,00,00,000.50')).toBe('text-xs');
   });
 });

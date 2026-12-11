@@ -19,6 +19,7 @@ export const useInsightsData = (type, win, expenses, incomes) => {
       cmp: compare(t.out, pt.out),
       cmpLabel: prevLabel(type, prev, cmp.partial),
       cats: topCategories(categoryBreakdown(inWin)),
+      allCats: categoryBreakdown(inWin),
       bars,
       gran: granularity(win),
       hi: highlights(expenses, bars, win, now),

@@ -89,3 +89,14 @@ export const heroSizeClass = (text) => {
   if (n <= 14) return 'text-[30px]';
   return 'text-[26px]';
 };
+
+// Same idea for the total inside the spending-split donut, which has much less room (about 120px across).
+export const donutSizeClass = (text) => {
+  const n = String(text).length;
+  if (n <= 8) return 'text-xl';
+  if (n <= 10) return 'text-lg';
+  if (n === 11) return 'text-base';
+  if (n === 12) return 'text-[15px]';
+  if (n <= 14) return 'text-[13px]';
+  return 'text-xs';
+};
