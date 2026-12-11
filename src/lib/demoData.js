@@ -179,6 +179,7 @@ export const buildDemoData = ({ uid, now = new Date(), categories = [], incomeSo
   bill('netflix', 'Netflix', fun, 199, 'monthly', iso(1), false);                                       // due tomorrow
   bill('electricity', 'Electricity', bills, 1150, 'monthly', iso(-3), false);                           // overdue
   bill('insurance', 'Insurance', health, 12000, 'yearly', iso(40), false);                              // far away
+  bill('train', 'Train ticket', cat('Travel', '#0891B2'), 1250, 'once', iso(10), false);                  // one-time bill
   bill('phone', 'Phone plan', bills, 299, 'monthly', localDateStr(new Date(Y, M + 1, 0, 12)), false, 31); // anchored to the 31st
 
   // ---- Category budgets: one near, one over, two comfortable, one never used ----

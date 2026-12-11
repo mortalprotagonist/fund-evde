@@ -2,6 +2,7 @@
 import { localDateStr } from './quickAdd.js';
 
 export const FREQUENCIES = [
+  { key: 'once', label: 'One time' },
   { key: 'weekly', label: 'Weekly' },
   { key: 'monthly', label: 'Monthly' },
   { key: 'yearly', label: 'Yearly' },
@@ -11,11 +12,15 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const daysInMonth = (y, m0) => new Date(y, m0 + 1, 0).getDate();
 
+// A one-time bill has no next date after it is paid (paying deletes it); this keeps the date loops finite.
+export const ONCE_DONE = '9999-12-31';
+
 export const daysBetween = (from, to) => Math.round((parse(to) - parse(from)) / 86400000);
 
 // The day after `dateStr` for a rule. `anchorDay` is the day of the month the bill was first due on,
 // so a bill on the 31st goes Jan 31, Feb 28, Mar 31 (not drifting to the 28th for good).
 export const nextOccurrence = (dateStr, freq, anchorDay) => {
+  if (freq === 'once') return ONCE_DONE;
   const d = parse(dateStr);
   if (freq === 'weekly') {
     d.setDate(d.getDate() + 7);

@@ -41,7 +41,7 @@ const Label = ({ children }) => (
   <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-muted">{children}</div>
 );
 
-const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, onAddIncome, onAddDebt, onUpdateEntry, onDeleteEntry, showDebt = true }) => {
+const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, onAddIncome, onAddDebt, onAddBill, onUpdateEntry, onDeleteEntry, showDebt = true }) => {
   const { categories, addCategory } = useCategories();
   const { incomeSources, addIncomeSource } = useIncomeSources();
 
@@ -90,6 +90,8 @@ const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, 
     : dateMode === 'yesterday' ? localDateStr(addDays(new Date(), -1))
     : dateMode === 'tomorrow' ? localDateStr(addDays(new Date(), 1)) : customDate;
   const isFuture = dateStr > localDateStr();
+  // A new expense dated in the future is a bill still to pay: it goes to Plan, not into spending.
+  const asBill = isFuture && kind === 'expense' && !editing && Boolean(onAddBill);
 
   const value = Math.round(parseFloat(amount) * 100) / 100;
   const needsName = (kind === 'expense' && selectedCategory === 'new')
@@ -128,6 +130,15 @@ const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, 
       } else {
         const c = categories.find((x) => x.id === id); name = c?.name || ''; colorHex = c?.colorHex;
       }
+      if (asBill) {
+        Promise.resolve(onAddBill({
+          name: trimmedNote || name, amount: value, categoryId: id, categoryName: name, colorHex,
+          frequency: 'once', nextDate: dateStr, autoAdd: false,
+        })).catch(fail);
+        toast.success(`Saved as an upcoming bill for ${new Date(`${dateStr}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`);
+        onClose();
+        return;
+      }
       const payload = { amount: value, note: trimmedNote, categoryId: id, categoryName: name, colorHex, paymentMethod: payment, date, ...(!editing && preset?.recurringId ? { recurringId: preset.recurringId } : {}) };
       Promise.resolve(editing ? onUpdateEntry(editing, payload) : onAddExpense(payload)).catch(fail);
       toast.success(editing ? 'Changes saved' : `Saved ${formatInr(value)} to ${name}`);
@@ -155,7 +166,7 @@ const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, 
   };
 
   const accent = kind === 'income' || (kind === 'debt' && debtType === 'lend') ? 'bg-money-in' : kind === 'debt' ? 'bg-money-out' : 'bg-brand';
-  const saveLabel = editing ? 'Save changes' : kind === 'expense' ? 'Save expense' : kind === 'income' ? 'Save money in' : 'Save entry';
+  const saveLabel = asBill ? 'Save as upcoming bill' : editing ? 'Save changes' : kind === 'expense' ? 'Save expense' : kind === 'income' ? 'Save money in' : 'Save entry';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center" onClick={onClose}>
@@ -290,7 +301,12 @@ const Sheet = ({ preset, editing, onClose, expenses, people = [], onAddExpense, 
 
           {isFuture && (
             <p className="mt-2 text-xs text-muted">
-              Planned for {new Date(`${dateStr}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}. It shows under Coming up and counts as spent from that day.
+              {(() => {
+                const day = new Date(`${dateStr}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+                if (asBill) return `Not paid yet? It will be saved as an upcoming bill for ${day}, with a reminder and a Paid button in Plan. Already paid? Pick Today.`;
+                if (kind === 'expense') return `Dated ${day}, so it counts as spent only from that day. Already paid? Use today's date.`;
+                return `Dated ${day}. It shows under Coming up and counts from that day.`;
+              })()}
             </p>
           )}
 

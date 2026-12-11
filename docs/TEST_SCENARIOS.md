@@ -19,7 +19,11 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 ## 2. Adding entries
 - [ ] Add an expense: Food, 150.50, no note. Appears at the top of Recent; hero changes.
 - [ ] Amount 0, empty, or letters: cannot save, no crash. Typing "1a2.3.4" keeps only digits and one dot.
-- [ ] Add with a date in the future: shows under Coming up, not in spent.
+- [ ] Add an expense with a future date (Tomorrow or Pick date): a note says it will be saved as an upcoming bill, the button reads "Save as upcoming bill"; afterwards it is in Plan > Bills (one time), not in Recent or spent.
+- [ ] Pay that bill (Paid): Add opens pre-filled, Save: an expense dated today exists and the bill is gone.
+- [ ] Edit an old future-dated expense (demo concert ticket): stays an expense, with a note that it counts from that day.
+- [ ] Income or lend/borrow with a future date: still saved as an entry, with a short note.
+- [ ] Plan: add a bill with "One time": no auto-add switch is shown; it disappears after Paid.
 - [ ] Add with a date last month: not in this month's total.
 - [ ] Add income: shows green with +; does not reduce "left to spend".
 - [ ] Add a new category on the fly; it appears in the list; add one with the same name in different case (` food `): reuses Food.

@@ -47,9 +47,10 @@ export const useRecurring = () => {
   const deleteRule = (id) => deleteDoc(doc(db, 'recurring', id));
 
   // The bill was paid: move it to its next due date.
-  const advance = (rule) => updateDoc(doc(db, 'recurring', rule.id), {
+  // A one-time bill is simply removed once paid.
+  const advance = (rule) => (rule.frequency === 'once' ? deleteDoc(doc(db, 'recurring', rule.id)) : updateDoc(doc(db, 'recurring', rule.id), {
     nextDate: nextOccurrence(rule.nextDate, rule.frequency, rule.anchorDay),
-  });
+  }));
 
   // Bills set to "add automatically" that have come due become real expenses, once.
   // Each expense gets a fixed id (rule + date), so opening the app on two devices never doubles one up.
@@ -58,7 +59,7 @@ export const useRecurring = () => {
     const today = localDateStr();
     const batch = writeBatch(db);
     let count = 0;
-    state.rules.filter((r) => r.autoAdd && r.nextDate <= today).forEach((r) => {
+    state.rules.filter((r) => r.autoAdd && r.frequency !== 'once' && r.nextDate <= today).forEach((r) => {
       const { dates, next } = dueOccurrences(r, today);
       dates.forEach((date) => {
         const id = `rec_${r.id}_${date}`;
@@ -79,7 +80,7 @@ export const useRecurring = () => {
       });
       batch.update(doc(db, 'recurring', r.id), { nextDate: next });
     });
-    if (state.rules.every((r) => !(r.autoAdd && r.nextDate <= today))) return;
+    if (state.rules.every((r) => !(r.autoAdd && r.frequency !== 'once' && r.nextDate <= today))) return;
     Promise.resolve(batch.commit())
       .then(() => { if (count > 0) toast.info(`Added ${count} ${count === 1 ? 'bill' : 'bills'} that came due`); })
       .catch(() => { /* retried the next time the app opens */ });

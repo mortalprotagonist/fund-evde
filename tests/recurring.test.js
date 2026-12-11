@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueLabel, dueOccurrences, dueSoon, nextOccurrence, totalDue } from '../src/lib/recurring.js';
+import { ONCE_DONE, dueLabel, dueOccurrences, dueSoon, nextOccurrence, totalDue } from '../src/lib/recurring.js';
 
 describe('nextOccurrence', () => {
   it('keeps a month-end bill on its anchor day', () => {
@@ -29,6 +29,19 @@ describe('dueOccurrences', () => {
     expect(o.dates).toHaveLength(12);
     expect(o.skipped).toBeGreaterThan(200);
     expect(o.next > '2026-12-10').toBe(true);
+  });
+});
+
+describe('one-time bills', () => {
+  it('has no real next date after being paid', () => {
+    expect(nextOccurrence('2026-12-21', 'once')).toBe(ONCE_DONE);
+  });
+  it('is due once, then never again', () => {
+    const r = { nextDate: '2026-12-21', frequency: 'once' };
+    expect(dueOccurrences(r, '2026-12-20').dates).toEqual([]);
+    expect(dueOccurrences(r, '2026-12-22').dates).toEqual(['2026-12-21']);
+    expect(totalDue([r], '2026-12-10', 30)).toBe(0);
+    expect(totalDue([{ ...r, amount: 1250 }], '2026-12-10', 30)).toBe(1250);
   });
 });
 

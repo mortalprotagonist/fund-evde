@@ -21,7 +21,7 @@ export const AppShell = () => {
   const { incomes, addIncome, loading: incomesLoading } = useIncomes();
   const { budgets, setBudget, loading: budgetsLoading } = useBudgets();
   const { settings, exists, loading: settingsLoading, saveSettings } = useSettings();
-  const { rules, loading: rulesLoading, advance, runDue } = useRecurring();
+  const { rules, loading: rulesLoading, advance, runDue, addRule } = useRecurring();
   const ranDue = useRef(false);
   const [onboardingDone, setOnboardingDone] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -105,6 +105,7 @@ export const AppShell = () => {
         onAddExpense={handleAddExpense}
         onAddIncome={addIncome}
         onAddDebt={handleAddDebt}
+        onAddBill={addRule}
         showDebt={settings.lendBorrow}
       />
     </div>

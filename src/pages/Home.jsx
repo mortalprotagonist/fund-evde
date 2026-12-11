@@ -95,7 +95,7 @@ export const Home = () => {
   const [limitOpen, setLimitOpen] = useState(false);
   const navigate = useNavigate();
   const { rules } = useRecurring();
-  const billsDue = useMemo(() => dueSoon(rules, localDateStr(), 3), [rules]);
+  const billsDue = useMemo(() => dueSoon(rules, localDateStr(), 7), [rules]);
   const { budgets: catBudgets } = useCategoryBudgets();
   const watch = useMemo(() => needsAttention(budgetRows(catBudgets, expenses)), [catBudgets, expenses]);
   const { notifications } = useNotifications({ expenses, budgets, timeFrame: 'monthly' });

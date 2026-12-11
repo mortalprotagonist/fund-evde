@@ -51,7 +51,7 @@ export const BillSheet = ({ rule, onSave, onDelete, onClose }) => {
       colorHex: category.colorHex,
       frequency,
       nextDate,
-      autoAdd,
+      autoAdd: frequency !== 'once' && autoAdd,
     });
     onClose();
   };
@@ -106,7 +106,7 @@ export const BillSheet = ({ rule, onSave, onDelete, onClose }) => {
           {FREQUENCIES.map((f) => <Chip key={f.key} active={frequency === f.key} onClick={() => setFrequency(f.key)}>{f.label}</Chip>)}
         </div>
 
-        <Label>Next due date</Label>
+        <Label>{frequency === 'once' ? 'Due date' : 'Next due date'}</Label>
         <input
           type="date"
           value={nextDate}
@@ -115,13 +115,17 @@ export const BillSheet = ({ rule, onSave, onDelete, onClose }) => {
           className="h-12 w-full rounded-xl border border-line bg-app px-3.5 text-base text-ink outline-none focus:border-brand"
         />
 
-        <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-line p-3.5">
-          <span className="min-w-0">
-            <span className="block text-sm font-bold">Add it automatically</span>
-            <span className="block text-xs text-muted">Good for fixed bills like rent. Leave off for bills that change, and tap Paid when you pay.</span>
-          </span>
-          <Switch checked={autoAdd} onChange={setAutoAdd} label="Add automatically" />
-        </div>
+        {frequency === 'once' ? (
+          <p className="mt-5 text-xs text-muted">A one-time bill reminds you when it is due. Tap Paid when you pay it and it is added as an expense and removed from here.</p>
+        ) : (
+          <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-line p-3.5">
+            <span className="min-w-0">
+              <span className="block text-sm font-bold">Add it automatically</span>
+              <span className="block text-xs text-muted">Good for fixed bills like rent. Leave off for bills that change, and tap Paid when you pay.</span>
+            </span>
+            <Switch checked={autoAdd} onChange={setAutoAdd} label="Add automatically" />
+          </div>
+        )}
 
         <button type="submit" disabled={!valid} className="mt-5 h-14 w-full rounded-2xl bg-brand text-base font-bold text-white transition-opacity disabled:opacity-40 dark:text-app">
           {valid ? `${rule ? 'Save' : 'Add bill'} · ${formatInr(value)}` : (rule ? 'Save' : 'Add bill')}

@@ -410,6 +410,7 @@ Build gotchas: Windows dev machine (`start.bat`); `build_output*.txt` in the rep
 Newest first. Add an entry for every meaningful change.
 
 ### 2026-12-11
+- **One-time bills:** `recurring` frequency `once`. Adding a **new expense dated in the future** in the Add sheet now saves it as a one-time bill in Plan (reminder, Paid button) instead of a future-dated expense, so nothing unpaid counts as spent. Paying a one-time bill adds the expense and deletes the bill (`advance`). One-time bills are never auto-added. Home's bills card now looks 7 days ahead (was 3). Editing an existing future-dated entry still keeps it an expense (counts from its date). Old future-dated entries still show under Coming up.
 - Desktop layout: `Sidebar`, `navItems`, two-column Home, wider centred pages, N shortcut (see 7.17).
 - Local-only Developer tools in Settings (`import.meta.env.DEV`): load/remove demo data (`lib/demoData.js`, `lib/demoSeed.js`), absent from production builds. Demo documents carry `demo: true`.
 - Added Vitest (`npm test`, `tests/`), `unassigned` line in the category budgets summary.
