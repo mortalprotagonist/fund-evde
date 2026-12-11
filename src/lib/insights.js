@@ -143,3 +143,5 @@ export const sourceBreakdown = (incomes) => {
   });
   return [...map.values()].map((c) => ({ ...c, amount: Math.round(c.amount * 100) / 100 })).sort((a, b) => b.amount - a.amount);
 };
+
+export const BARS_TITLE = { day: 'Spending by day', week: 'Spending by week', month: 'Spending by month' };

@@ -23,7 +23,7 @@ const fmtDay = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeri
 const SectionHead = ({ title, to }) => (
   <div className="flex items-center justify-between">
     <h2 className="text-[15px] font-bold text-ink">{title}</h2>
-    <Link to={to} className="text-[13px] font-bold text-brand-ink">See all</Link>
+    <Link to={to} state={{ backTo: '/', backLabel: 'Home' }} className="text-[13px] font-bold text-brand-ink">See all</Link>
   </div>
 );
 
@@ -148,7 +148,7 @@ export const Home = () => {
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-5 lg:items-start lg:gap-6">
       <div className="flex flex-col gap-4 lg:col-span-3">
       {ready
-        ? <Hero s={stats} onEditLimit={() => setLimitOpen(true)} onOpen={() => navigate('/activity?view=charts')} />
+        ? <Hero s={stats} onEditLimit={() => setLimitOpen(true)} onOpen={() => navigate('/activity', { state: { backTo: '/', backLabel: 'Home' } })} />
         : <div className="h-[196px] animate-pulse rounded-[28px] bg-line" aria-hidden="true" />}
 
       {ready && expenses.length === 0 && incomes.length === 0 && (

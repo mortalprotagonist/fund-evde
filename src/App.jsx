@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Home } from './pages/Home';
 import { Activity } from './pages/Activity';
+import { ActivityInsights } from './pages/ActivityInsights';
 import { People } from './pages/People';
 import { Settings } from './pages/Settings';
 import { Trash } from './pages/Trash';
@@ -28,10 +29,11 @@ function App() {
           <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
             <Route path="/" element={<Home />} />
             <Route path="/activity" element={<Activity />} />
+            <Route path="/activity/insights" element={<ActivityInsights />} />
             <Route path="/people" element={<People />} />
             <Route path="/person/:id" element={<PersonDetail />} />
             <Route path="/plan" element={<Plan />} />
-            <Route path="/insights" element={<Navigate to="/activity?view=charts" replace />} />
+            <Route path="/insights" element={<Navigate to="/activity" replace />} />
             <Route path="/trash" element={<Trash />} />
             <Route path="/settings" element={<Settings />} />
           </Route>

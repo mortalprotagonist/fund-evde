@@ -54,7 +54,7 @@ export const BudgetsView = ({ categories, budgets, rows, loading, summary, month
                 <span className="flex flex-none gap-1.5">
                   <button
                     type="button"
-                    onClick={() => navigate(`/activity?category=${encodeURIComponent(r.name)}`)}
+                    onClick={() => navigate(`/activity?category=${encodeURIComponent(r.name)}`, { state: { backTo: '/plan?view=budgets', backLabel: 'Plan' } })}
                     aria-label={`See ${r.name} spending this month`}
                     title="See spending"
                     className="flex h-11 w-11 items-center justify-center rounded-xl border border-line text-muted hover:bg-app hover:text-brand"

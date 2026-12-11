@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { BottomNav } from './BottomNav';
 import { Sidebar } from './Sidebar';
 import { QuickAdd } from './QuickAdd';
@@ -29,6 +29,10 @@ export const AppShell = () => {
   const openAdd = (p = null) => { setPreset(p); setAddOpen(true); };
 
   // Desktop shortcut: press N to add an entry (not while typing, or while a sheet is open).
+  // A new page opens at the top (changing only the query, like the period or a filter, keeps the scroll).
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+
   useEffect(() => {
     const onKey = (e) => {
       if (e.key.toLowerCase() !== 'n' || e.metaKey || e.ctrlKey || e.altKey) return;

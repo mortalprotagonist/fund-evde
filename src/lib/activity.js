@@ -119,3 +119,46 @@ export const filterOptions = (entries, type = 'all') => {
   });
   return [...map.values()].sort((a, b) => b.n - a.n);
 };
+
+// Entries dated after `now` are planned, not spent yet. Totals shown as "Spent" and "In" count only the
+// entries up to now, the same rule as Home and Insights, so the numbers agree everywhere.
+export const splitPlanned = (list, now = new Date()) => {
+  const t = now.getTime();
+  return {
+    done: summarize(list.filter((e) => new Date(e.date).getTime() <= t)),
+    planned: summarize(list.filter((e) => new Date(e.date).getTime() > t)),
+  };
+};
+
+// The period shown on Activity and on the Insights screen lives in the page address (?p=year&o=-1&from=&to=),
+// so both screens share it and Back restores it. Month, this month, is the default and writes nothing.
+const PERIOD_TYPES = ['week', 'month', 'year', 'custom'];
+const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+
+export const readPeriod = (params, today = new Date()) => {
+  const p = params.get('p');
+  const type = PERIOD_TYPES.includes(p) ? p : 'month';
+  const offset = parseInt(params.get('o') || '0', 10) || 0;
+  const from = params.get('from');
+  const to = params.get('to');
+  const custom = isDay(from) && isDay(to) ? { from, to } : { from: localDateStr(addDays(today, -6)), to: localDateStr(today) };
+  return { type, offset, custom };
+};
+
+export const periodToParams = ({ type, offset, custom }) => {
+  const out = {};
+  if (type !== 'month') out.p = type;
+  if (offset && type !== 'custom') out.o = String(offset);
+  if (type === 'custom') { out.from = custom.from; out.to = custom.to; }
+  return out;
+};
+
+// Free-text search over name, category or source, payment method and amount. Every word must match.
+export const searchEntries = (entries, query) => {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return entries;
+  return entries.filter((e) => {
+    const hay = `${e.title} ${e.sub} ${e.note} ${e.paymentMethod} ${e.amount}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+};

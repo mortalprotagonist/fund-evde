@@ -35,7 +35,7 @@ export const Sidebar = ({ onAdd, showPeople = true }) => {
           const active = isActive(pathname, tab);
           const Icon = tab.icon;
           return (
-            <Link key={tab.to} to={tab.to} aria-current={active ? 'page' : undefined} className={link(active)}>
+            <Link key={tab.to} to={tab.to} aria-current={active ? 'page' : undefined} onClick={() => { if (pathname === tab.to) window.scrollTo({ top: 0, behavior: 'smooth' }); }} className={link(active)}>
               <Icon size={20} strokeWidth={active ? 2.3 : 1.9} aria-hidden="true" />
               {tab.label}
             </Link>

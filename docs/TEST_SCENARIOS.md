@@ -10,7 +10,7 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 - [ ] Set the monthly limit to 45,000: hero says about 3,700 left, with a per-day figure for the days remaining.
 - [ ] Set it to 20,000: hero shows over by about 21,000 and left shows 0.
 - [ ] Remove the limit: hero switches to plain tracking, plus a "Set a monthly limit" prompt.
-- [ ] Tap the hero: opens Activity > Insights.
+- [ ] Tap the hero: opens Activity with a back arrow; the arrow returns to Home.
 - [ ] Eye button hides all amounts everywhere (Home, Activity, Plan, People); reload keeps the choice. Show them again.
 - [ ] "Coming up" lists the future-dated concert ticket and trip advance (not counted in spent).
 - [ ] "Log it again" chips show the most repeated amounts; tapping one opens Add pre-filled.
@@ -103,3 +103,14 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 - [ ] Settings > Categories > x on a category with a budget: the note lists its entry count, total, and that the budget will be removed; entries stay.
 - [ ] After Delete: the budget is gone from Plan; the entries are still in Activity.
 - [ ] A category with no budget and no entries just says it has no entries.
+
+## Activity (one page)
+- [ ] No List | Insights switch. Order: period bar, summary card, top 4 categories, More insights, Filters, list.
+- [ ] Spent and In in the list header equal the summary card; future-dated entries show as Planned / Expected instead.
+- [ ] Tap a category: the list filters to it, scrolls into view, and a chip appears; tap it again (or the chip x) to clear.
+- [ ] Show all N expands the categories. More insights opens a full screen (back arrow, its own period bar) with split chart, bars, highlights, money in; Back returns to Activity on the same period (try Year, then More insights, then Back).
+- [ ] Scroll down: the Filters row stays at the top and also shows the period with arrows; the arrows change the period.
+- [ ] Search icon: type a name, a category or an amount: results come from all dates, summary and period bar are hidden, clear brings them back.
+- [ ] Tap the Activity tab while scrolled down: jumps to the top. Opening any page starts at the top.
+- [ ] From Home (hero or See all) and Plan (list icon) a back arrow appears and returns there; from the bottom bar there is none.
+- [ ] Empty period: only the list's empty message shows (no blank charts).

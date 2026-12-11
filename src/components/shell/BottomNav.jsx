@@ -37,6 +37,7 @@ export const BottomNav = ({ onAdd, showPeople = true }) => {
               key={tab.to}
               to={tab.to}
               aria-current={active ? 'page' : undefined}
+              onClick={() => { if (pathname === tab.to) window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               className={`flex h-12 w-16 flex-col items-center justify-center gap-0.5 text-[11px] ${
                 active ? 'font-bold text-brand' : 'font-semibold text-muted'
               }`}
