@@ -63,3 +63,11 @@ export const setAmountsHidden = (v) => { amountsHidden = Boolean(v); };
 export const formatInr = (n) => (amountsHidden
   ? '₹•••'
   : `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
+
+// Short form for small tiles: ₹99,999 stays as is; ₹5,00,000 becomes ₹5L; ₹1,25,00,000 becomes ₹1.25Cr.
+export const compactInr = (n) => {
+  const v = Math.abs(Number(n));
+  if (amountsHidden || !Number.isFinite(v) || v < 100000) return formatInr(n);
+  const trim = (x) => String(Math.round(x * 100) / 100);
+  return `${n < 0 ? '-' : ''}₹${v >= 10000000 ? `${trim(v / 10000000)}Cr` : `${trim(v / 100000)}L`}`;
+};

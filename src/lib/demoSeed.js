@@ -6,7 +6,10 @@ const CHUNK = 400; // a batch allows 500 writes
 
 // Writes the demo data into the signed-in account. Fixed ids, so loading twice replaces rather than doubles.
 export const seedDemoData = async ({ uid, categories, incomeSources }) => {
-  const { docs, counts, total } = buildDemoData({ uid, categories, incomeSources });
+  // Categories that already have a real (non-demo) budget are left alone, so Plan never shows two budgets for one category.
+  const existing = await getDocs(query(collection(db, 'categoryBudgets'), where('userId', '==', uid)));
+  const budgetNames = existing.docs.filter((d) => !d.data().demo).map((d) => d.data().categoryName).filter(Boolean);
+  const { docs, counts, total } = buildDemoData({ uid, categories, incomeSources, budgetNames });
   for (let i = 0; i < docs.length; i += CHUNK) {
     const batch = writeBatch(db);
     docs.slice(i, i + CHUNK).forEach(({ col, id, data }) => batch.set(doc(db, col, id), data));

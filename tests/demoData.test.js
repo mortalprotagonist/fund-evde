@@ -67,6 +67,15 @@ describe.each(NOWS)('demo data at %s', (now) => {
   });
 });
 
+describe('demo data with an existing budget', () => {
+  it('does not add a second budget for a category that already has one', () => {
+    const { docs } = buildDemoData({ uid: 'u1', budgetNames: [' food '] });
+    const names = docs.filter((d) => d.col === 'categoryBudgets').map((d) => d.data.categoryName);
+    expect(names).not.toContain('Food');
+    expect(names).toContain('Travel');
+  });
+});
+
 describe('demo data with existing categories', () => {
   it('reuses categories by name instead of creating duplicates', () => {
     const { docs } = buildDemoData({ uid: 'u1', categories: [{ id: 'real-food', name: 'Food', colorHex: '#111111' }] });

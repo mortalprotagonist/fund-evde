@@ -24,8 +24,8 @@ const METHODS = ['In Hand', 'UPI', 'UPI', 'UPI', 'Card', 'Bank Transfer'];
 const key = (s) => String(s || '').trim().toLowerCase();
 const slug = (s) => key(s).replace(/[^a-z0-9]+/g, '-');
 
-// existing: { categories: [{id,name,colorHex}], incomeSources: [...] } already in the account, reused by name.
-export const buildDemoData = ({ uid, now = new Date(), categories = [], incomeSources = [] }) => {
+// existing: { categories, incomeSources } already in the account are reused by name; budgetNames are categories that already have a budget.
+export const buildDemoData = ({ uid, now = new Date(), categories = [], incomeSources = [], budgetNames = [] }) => {
   const rng = mulberry32(20261210);
   const docs = [];
   const add = (col, id, data) => docs.push({ col, id, data: { ...data, userId: uid, demo: true } });
@@ -183,7 +183,9 @@ export const buildDemoData = ({ uid, now = new Date(), categories = [], incomeSo
   bill('phone', 'Phone plan', bills, 299, 'monthly', localDateStr(new Date(Y, M + 1, 0, 12)), false, 31); // anchored to the 31st
 
   // ---- Category budgets: one near, one over, two comfortable, one never used ----
-  const budget = (c, amount) => add('categoryBudgets', `demo_cb_${slug(c.name)}`, { categoryName: c.name, categoryId: c.id, colorHex: c.colorHex, amount });
+  // A category that already has a real budget keeps it: a second one would show up as a duplicate.
+  const hasBudget = new Set(budgetNames.map(key));
+  const budget = (c, amount) => !hasBudget.has(key(c.name)) && add('categoryBudgets', `demo_cb_${slug(c.name)}`, { categoryName: c.name, categoryId: c.id, colorHex: c.colorHex, amount });
   budget(food, 12000);                      // close to the limit (about 95%)
   budget(cat('Travel', '#0891B2'), 3000);   // comfortable
   budget(fun, 1500);                        // over

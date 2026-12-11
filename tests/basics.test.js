@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanAmount, dateStrToISO, formatInr, localDateStr, recentRepeats, setAmountsHidden, sortByUsage } from '../src/lib/quickAdd.js';
+import { cleanAmount, compactInr, dateStrToISO, formatInr, localDateStr, recentRepeats, setAmountsHidden, sortByUsage } from '../src/lib/quickAdd.js';
 import { netSummary, personStatus, visiblePeople } from '../src/lib/people.js';
 import { homeStats } from '../src/lib/homeStats.js';
 
@@ -26,6 +26,20 @@ describe('quick add helpers', () => {
     expect(formatInr(1234.5)).toBe('₹•••');
     setAmountsHidden(false);
     expect(formatInr(1234.5)).toBe('₹1,234.5');
+  });
+});
+
+describe('compactInr', () => {
+  it('keeps small amounts in full and shortens lakhs and crores', () => {
+    expect(compactInr(99999)).toBe('₹99,999');
+    expect(compactInr(500000)).toBe('₹5L');
+    expect(compactInr(1250000)).toBe('₹12.5L');
+    expect(compactInr(12500000)).toBe('₹1.25Cr');
+  });
+  it('stays masked when amounts are hidden', () => {
+    setAmountsHidden(true);
+    expect(compactInr(500000)).toBe('₹•••');
+    setAmountsHidden(false);
   });
 });
 

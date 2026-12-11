@@ -1,130 +1,78 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
-import { Plus, Repeat } from 'lucide-react';
-import { BillSheet } from '../components/plan/BillSheet';
+import { BillsView } from '../components/plan/BillsView';
 import { BudgetsView } from '../components/plan/BudgetsView';
 import { useRecurring } from '../hooks/useRecurring';
-import { formatInr, localDateStr } from '../lib/quickAdd';
-import { FREQUENCIES, dueLabel, sortRules, totalDue } from '../lib/recurring';
-import { toast } from '../lib/toast';
+import { useCategories, useExpenses, useBudgets } from '../hooks/useExpenses';
+import { useCategoryBudgets } from '../hooks/useCategoryBudgets';
+import { budgetRows, budgetSummary } from '../lib/categoryBudgets';
+import { compactInr, localDateStr } from '../lib/quickAdd';
+import { dueLabel, sortRules, totalDue } from '../lib/recurring';
 
-const TONE = {
-  late: 'bg-money-out/10 text-money-out',
-  soon: 'bg-brand-soft text-brand-ink',
-  later: 'bg-app text-muted',
-};
+const Tile = ({ label, value, sub, tone }) => (
+  <div className="min-w-0 rounded-2xl border border-line bg-surface px-3 py-2.5">
+    <div className="truncate text-[11px] font-semibold text-muted">{label}</div>
+    <div className={`mt-1 truncate text-lg font-extrabold tracking-tight sm:text-xl ${tone || 'text-ink'}`}>{value}</div>
+    {sub && <div className="mt-0.5 truncate text-[11px] text-muted">{sub}</div>}
+  </div>
+);
 
-const freqLabel = (key) => FREQUENCIES.find((f) => f.key === key)?.label.toLowerCase() || key;
-
+// One page for everything planned ahead: a summary, upcoming bills, and category budgets.
 export const Plan = () => {
   const { openAdd } = useOutletContext();
-  const { rules, loading, addRule, updateRule, deleteRule } = useRecurring();
-  const [sheet, setSheet] = useState(null); // null | 'new' | rule
-  const [params, setParams] = useSearchParams();
-  const view = params.get('view') === 'budgets' ? 'budgets' : 'bills';
-  const setView = (v) => setParams(v === 'budgets' ? { view: 'budgets' } : {}, { replace: true });
+  const { rules, loading: rulesLoading, addRule, updateRule, deleteRule } = useRecurring();
+  const { categories } = useCategories();
+  const { expenses, loading: expensesLoading } = useExpenses();
+  const { budgets: limits, loading: limitsLoading } = useBudgets();
+  const { budgets, loading: budgetsLoading, setBudget, deleteBudget } = useCategoryBudgets();
+  const [params] = useSearchParams();
+
   const today = localDateStr();
   const sorted = useMemo(() => sortRules(rules), [rules]);
   const next30 = useMemo(() => totalDue(rules, today, 30), [rules, today]);
+  const monthlyLimit = limits.find((b) => b.timeFrame === 'monthly')?.amount || 0;
+  const rows = useMemo(() => budgetRows(budgets, expenses), [budgets, expenses]);
+  const summary = useMemo(() => budgetSummary(rows, expenses, monthlyLimit), [rows, expenses, monthlyLimit]);
+  const month = new Date().toLocaleDateString('en-IN', { month: 'long' });
+  const ready = !limitsLoading && !budgetsLoading && !expensesLoading && !rulesLoading;
 
-  const fail = (msg) => () => toast.error(msg);
-  const save = (data) => {
-    const p = sheet && sheet !== 'new' ? updateRule(sheet.id, data) : addRule(data);
-    Promise.resolve(p).catch(fail('Could not save the bill. Try again.'));
-  };
-  const remove = () => Promise.resolve(deleteRule(sheet.id)).catch(fail('Could not delete the bill. Try again.'));
+  // Phones show one section open at a time. Unless the user chose, the one that needs attention opens:
+  // bills that are overdue or due today, else budgets that are over, else bills.
+  const target = params.get('view') === 'budgets' ? 'budgets' : null;
+  const [choice, setChoice] = useState(target); // null = automatic
+  const billsAlert = sorted.some((r) => { const t = dueLabel(r.nextDate, today); return t.tone === 'late' || t.text === 'Due today'; });
+  const auto = billsAlert ? 'bills' : rows.some((r) => r.state === 'over') ? 'budgets' : 'bills';
+  const open = choice ?? auto;
+  const toggle = (k) => setChoice(k); // one section always stays open, so the page is never empty
 
-  // Paid opens the normal add sheet, filled in. The bill moves to its next date once that entry is saved.
+  // Old links (/plan?view=budgets) and Home's budget warning jump straight to that section.
+  useEffect(() => {
+    if (target) document.getElementById(target)?.scrollIntoView({ block: 'start' });
+  }, [target]);
+
+  // Paid opens the normal add sheet, filled in. The bill moves on (or is removed) once that entry is saved.
   const paid = (r) => openAdd({ kind: 'expense', amount: r.amount, categoryId: r.categoryId, note: r.name, recurringId: r.id });
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col gap-4 px-5 pb-32 pt-5 lg:max-w-3xl lg:px-8 lg:pb-12 lg:pt-8">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Plan</h1>
-        <div role="tablist" aria-label="View" className="flex gap-1 rounded-2xl bg-line/60 p-1">
-          {[['bills', 'Bills'], ['budgets', 'Budgets']].map(([k, l]) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={view === k}
-              onClick={() => setView(k)}
-              className={`min-h-9 rounded-xl px-3.5 text-sm font-bold transition-colors ${view === k ? 'bg-surface text-brand-ink shadow-sm' : 'text-muted'}`}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="mx-auto flex max-w-lg flex-col gap-5 px-5 pb-32 pt-5 lg:max-w-5xl lg:px-8 lg:pb-12 lg:pt-8">
+      <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Plan</h1>
 
-      {view === 'budgets' ? <BudgetsView /> : (
-        <>
-          <div className="flex items-center justify-between">
-            <p className="text-[13px] text-muted">Bills that come back every week, month or year.</p>
-            <button type="button" onClick={() => setSheet('new')} className="flex h-11 items-center gap-1.5 rounded-2xl bg-brand px-4 text-sm font-bold text-white dark:text-app">
-              <Plus size={18} aria-hidden="true" />Add bill
-            </button>
+      {ready ? (
+        <section aria-label="Plan summary" className="flex flex-col gap-2">
+          <div className="grid grid-cols-3 gap-2">
+            <Tile label="Monthly limit" value={monthlyLimit > 0 ? compactInr(monthlyLimit) : 'Not set'} sub={month} />
+            <Tile label="Budgeted" value={compactInr(summary.budgeted)} sub={rows.length ? `${rows.length} ${rows.length === 1 ? 'category' : 'categories'}` : 'No budgets'} tone={summary.exceedsLimit ? 'text-money-out' : undefined} />
+            <Tile label="Bills, 30 days" value={compactInr(next30)} sub={`${sorted.length} ${sorted.length === 1 ? 'bill' : 'bills'}`} />
           </div>
-
-      {loading ? (
-        <div className="h-40 animate-pulse rounded-2xl bg-line" aria-hidden="true" />
-      ) : sorted.length === 0 ? (
-        <div className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-surface px-6 py-10 text-center">
-          <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink"><Repeat size={26} /></span>
-          <p className="text-base font-bold text-ink">No bills yet</p>
-          <p className="mt-1 max-w-xs text-sm text-muted">Add rent, subscriptions or EMIs once. We will remind you when they are due, so you never miss one.</p>
-          <button type="button" onClick={() => setSheet('new')} className="mt-5 h-12 rounded-2xl bg-brand px-6 text-sm font-bold text-white dark:text-app">Add your first bill</button>
-        </div>
+        </section>
       ) : (
-        <>
-          <section aria-label="Next 30 days" className="rounded-2xl border border-line bg-surface p-4">
-            <div className="text-[13px] font-semibold text-muted">Due in the next 30 days</div>
-            <div className="mt-1 text-3xl font-extrabold tracking-tight text-ink">{formatInr(next30)}</div>
-          </section>
-
-          <section aria-label="Upcoming bills" className="flex flex-col gap-2">
-            <h2 className="text-[15px] font-bold text-ink">Upcoming</h2>
-            {sorted.map((r) => {
-              const due = dueLabel(r.nextDate, today);
-              return (
-                <div key={r.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
-                  <button type="button" onClick={() => setSheet(r)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`Edit ${r.name}`}>
-                    <span
-                      className="flex h-11 w-11 flex-none items-center justify-center rounded-xl text-base font-extrabold"
-                      style={{ backgroundColor: `${r.colorHex || '#4F46E5'}22`, color: r.colorHex || '#4F46E5' }}
-                    >
-                      {(r.name[0] || '?').toUpperCase()}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold text-ink">{r.name}</span>
-                      <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
-                        <span className={`rounded-md px-1.5 py-0.5 font-bold ${TONE[due.tone]}`}>{due.text}</span>
-                        <span className="truncate">{freqLabel(r.frequency)}{r.autoAdd ? ' · auto' : ''}</span>
-                      </span>
-                    </span>
-                    <span className="text-[15px] font-bold text-ink">{formatInr(r.amount)}</span>
-                  </button>
-                  {!r.autoAdd && (
-                    <button type="button" onClick={() => paid(r)} className="h-10 flex-none rounded-xl border border-brand px-3.5 text-xs font-bold text-brand-ink">Paid</button>
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        </>
+        <div className="h-24 animate-pulse rounded-2xl bg-line" aria-hidden="true" />
       )}
 
-        </>
-      )}
-
-      {sheet && (
-        <BillSheet
-          rule={sheet === 'new' ? null : sheet}
-          onSave={save}
-          onDelete={remove}
-          onClose={() => setSheet(null)}
-        />
-      )}
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+        <BillsView rules={sorted} loading={rulesLoading} today={today} open={open === 'bills'} onToggle={() => toggle('bills')} addRule={addRule} updateRule={updateRule} deleteRule={deleteRule} onPaid={paid} />
+        <BudgetsView categories={categories} budgets={budgets} rows={rows} loading={budgetsLoading || expensesLoading} summary={summary} monthlyLimit={monthlyLimit} open={open === 'budgets'} onToggle={() => toggle('budgets')} setBudget={setBudget} deleteBudget={deleteBudget} />
+      </div>
     </div>
   );
 };

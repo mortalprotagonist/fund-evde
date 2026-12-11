@@ -45,7 +45,16 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 - [ ] Restore one: it returns to Activity and totals. Delete one forever: it is gone.
 - [ ] Trash and restore a **lend/borrow** entry: the person's balance changes and changes back.
 
-## 5. Plan > Bills
+## 5a. Plan page layout
+- [ ] One page, no toggle: summary tiles (monthly limit, budgeted, bills in 30 days), then Upcoming bills and Category budgets.
+- [ ] Phone: two header cards with status lines; tapping one opens it and closes the other; tapping the open one keeps it open (never an empty page). A limit of ₹5,00,000 shows as ₹5L in the tile. The Add button shows only on the open section.
+- [ ] The section that needs attention opens first (demo: Netflix due today / Electricity overdue opens Bills; clear them and an over-budget category opens Budgets).
+- [ ] Each section shows 4 rows with "Show all N" (demo data has 7 bills and 5 budgets); it expands and collapses in place.
+- [ ] Empty account: both sections show a friendly empty state with an Add button.
+- [ ] Home budget card opens Plan scrolled to Category budgets.
+- [ ] 1024px and wider: the two sections sit side by side; narrower: stacked.
+
+## 5. Plan: Upcoming bills section
 - [ ] Gym (automatic, weekly, 4 weeks behind): after opening the app, 4 gym expenses of ₹500 exist, the bill moves to a future date, and reloading does **not** add more.
 - [ ] Netflix due tomorrow, Electricity overdue (red). Tap Paid on Electricity: Add opens pre-filled; Save: the bill moves one month on.
 - [ ] Phone plan on the 31st: next dates land on month ends (30, 28/29), then back to the 31st.
@@ -53,7 +62,7 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 - [ ] Add a bill, edit its amount, delete it.
 - [ ] Remove demo data: the gym expenses it created automatically are also removed.
 
-## 6. Plan > Budgets
+## 6. Plan: Category budgets section
 - [ ] Food ~95% used (near), Entertainment over (red), Travel and Health comfortable, Pets 0.
 - [ ] Summary shows total budgeted (23,300), unbudgeted spending, and "ₓ of your monthly limit is not given to a category" when the limit is higher.
 - [ ] Lower the monthly limit below 23,300: the summary warns that budgets exceed the limit.
