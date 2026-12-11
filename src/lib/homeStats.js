@@ -100,3 +100,12 @@ export const donutSizeClass = (text) => {
   if (n <= 14) return 'text-[13px]';
   return 'text-xs';
 };
+
+// Font size (px) for the amount inside the limit circle: the longer the text, the smaller, so it always fits.
+export const circleFontPx = (text) => {
+  const n = Math.max(String(text).length, 1);
+  return Math.max(13, Math.min(32, Math.floor(136 / (n * 0.62))));
+};
+
+// How full the limit circle is, 0 to 1: the share of the monthly limit still left. Empty when over or with no limit.
+export const circleFill = (s) => (s.state === 'limit' && s.limit > 0 ? Math.max(0, Math.min(1, s.left / s.limit)) : 0);

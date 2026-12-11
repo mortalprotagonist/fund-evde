@@ -105,7 +105,7 @@ There is **no backend server, no API routes and no environment variables**; all 
     ├── components/plan/        # BillsView, BudgetsView (sections of Plan), SectionHeader, BillSheet, BudgetSheet
     ├── pages/
     │   ├── Login.jsx           # Sign in / sign up toggle
-    │   ├── Home.jsx            # New Home: hero (3 states), Log it again, Coming up, Recent
+    │   ├── Home.jsx            # Home: filling limit circle (3 states), budget alert card, Log it again, Coming up, Recent
     │   ├── Activity.jsx        # One page (summary, tappable categories, list), back arrow, period control, filters, day groups, paging, edit, swipe, undo
     │   ├── People.jsx          # Net position, filter chips, search, people list
     │   ├── Trash.jsx           # Deleted entries: Restore, Delete forever (two taps), Empty trash
@@ -426,9 +426,10 @@ Newest first. Add an entry for every meaningful change.
 - Added Vitest (`npm test`, `tests/`), `unassigned` line in the category budgets summary.
 
 ### 2026-12-11: Activity is one page
+- **Home hero is now a filling circle** (`components/home/LimitCircle.jsx`): a circle that fills with the share of the monthly limit still left (soft indigo tint, amber under 15%, empty with a rose outline when over, dashed and empty with a "Set a monthly limit" button when there is no limit), the amount in whole rupees inside (font shrinks with length, `circleFontPx`), "₹x/day · N days" under it, streak pill and Edit limit below. It rises once on load and a slow wave runs along the surface (CSS in `index.css`, stopped for reduced motion). The single budget alert card stays under it and shows only when a category budget is near its limit or over (opens Plan > budgets); there is no budgets section on Home (the full list is in Plan). The dashed "Set a monthly limit" card was removed (the circle card has the button). To go back: `git checkout -- src/pages/Home.jsx src/index.css src/lib/homeStats.js tests/basics.test.js` and remove `LimitCircle.jsx` from `src/components/home/`.
 - Category chips (`CategoryChips.jsx`): soft fade on the right edge while more chips are hidden, and one small nudge (slide and settle) the first time per browser session, skipped for reduced motion; no continuous marquee (moving tap targets cause mis-taps). The Insights screen gained a **By category** card (every category with bar and share) under the split chart.
 - Activity's "Where it went" is now a horizontal strip of category chips (name, amount, share), swipe sideways, tap to filter the list, tap again to clear; replaces the vertical list with bars and "Show all N". Try-out: revert `components/activity/InsightsView.jsx` to go back.
-- Home's big number now shrinks with its length (`heroSizeClass` in `lib/homeStats.js`), so amounts like ₹4,61,485.25 are no longer cut off at the card edge.
+- Home's big number now shrinks with its length (`heroSizeClass` in `lib/homeStats.js`), so amounts like ₹4,61,485.25 are no longer cut off at the card edge (the rectangle hero was replaced by the circle later the same day; `heroSizeClass` is now unused but kept for a revert).
 - Later the same day: "More insights" now opens its own full-screen page with a back arrow (period carried in the page address); sticky Filters row with a compact period control; search over all dates; tapping the active tab scrolls to the top; pages open at the top.
 - The List | Insights switch is gone. Activity shows the summary and top categories first, then the list; categories are tappable filters; the donut, bars and highlights moved into a collapsed "More insights". Fixed a mismatch: the list total counted future-dated entries while Insights did not; both now count only entries up to now, and later ones show as Planned / Expected. Home's hero and "See all", and Plan's list icon, open Activity with a back arrow to where the person came from. New test file `tests/activity.test.js`.
 

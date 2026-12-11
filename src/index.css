@@ -64,3 +64,19 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Home: the limit circle fills once, and a slow wave runs along the water line. The resting state (reduced motion) is the
+   plain, filled circle: the final level is also set as the element's own transform. */
+@keyframes fe-rise {
+  from { transform: translateY(200px); }
+  to { transform: translateY(var(--y)); }
+}
+@keyframes fe-wave {
+  to { transform: translateX(-200px); }
+}
+.fe-rise { animation: fe-rise 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fe-wave { animation: fe-wave 7s linear infinite; }
+.fe-wave-slow { animation: fe-wave 11s linear infinite reverse; }
+@media (prefers-reduced-motion: reduce) {
+  .fe-rise, .fe-wave, .fe-wave-slow { animation: none; }
+}

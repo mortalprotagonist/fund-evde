@@ -10,10 +10,11 @@ import { useRecurring } from '../hooks/useRecurring';
 import { dueLabel, dueSoon } from '../lib/recurring';
 import { useCategoryBudgets } from '../hooks/useCategoryBudgets';
 import { budgetRows, needsAttention } from '../lib/categoryBudgets';
+import { LimitCircle } from '../components/home/LimitCircle';
 import { useExpenses, useIncomes, useBudgets } from '../hooks/useExpenses';
 import { AccountMenu } from '../components/shell/AccountMenu';
 import { LimitSheet } from '../components/shell/LimitSheet';
-import { homeStats, recentEntries, greeting, heroSizeClass } from '../lib/homeStats';
+import { homeStats, recentEntries, greeting } from '../lib/homeStats';
 import { recentRepeats, formatInr, localDateStr } from '../lib/quickAdd';
 import { exportExpenseCSV } from '../lib/exportCsv';
 import { toast } from '../lib/toast';
@@ -26,65 +27,6 @@ const SectionHead = ({ title, to }) => (
     <Link to={to} state={{ backTo: '/', backLabel: 'Home' }} className="text-[13px] font-bold text-brand-ink">See all</Link>
   </div>
 );
-
-const Hero = ({ s, onEditLimit, onOpen }) => {
-  const over = s.state === 'over';
-  const wrap = 'relative cursor-pointer rounded-[28px] px-5 pb-[18px] pt-5 text-white shadow-xl shadow-indigo-900/20 transition-transform active:scale-[0.99]';
-  const chevron = <ChevronRight size={20} aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40" />;
-  const open = {
-    role: 'link',
-    tabIndex: 0,
-    onClick: onOpen,
-    onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(); } },
-  };
-  const muted = over ? 'text-rose-200' : 'text-indigo-200';
-  const badge = 'rounded-[10px] bg-white/15 px-2.5 py-1 text-xs font-bold';
-  const maxDay = Math.max(...s.week, 1);
-
-  if (s.state === 'track') {
-    const diff = s.spent - s.prevSpent;
-    const compare = s.prevSpent > 0 && diff !== 0
-      ? `${formatInr(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'} than by this day in ${s.prevMonthName}`
-      : `${s.count} ${s.count === 1 ? 'entry' : 'entries'} this month`;
-    return (
-      <section {...open} className={`${wrap} bg-hero`} aria-label="Spent this month. Open insights">
-        <div className="flex items-center justify-between">
-          <span className={`text-[13px] font-semibold ${muted}`}>Spent in {s.monthName}</span>
-          {s.streak >= 2 && <span className={badge}>{s.streak}-day streak</span>}
-        </div>
-        <div className={`my-2 mb-3 font-extrabold leading-[1.05] tracking-tight ${heroSizeClass(formatInr(s.spent))}`}>{formatInr(s.spent)}</div>
-        <div className="flex h-[34px] items-end gap-1.5" aria-hidden="true">
-          {s.week.map((v, i) => (
-            <div key={i} className={`flex-1 rounded-[5px] ${i === 6 ? 'bg-gold' : 'bg-white/30'}`} style={{ height: `${Math.max(5, Math.round((v / maxDay) * 34))}px` }} />
-          ))}
-        </div>
-        <div className={`mt-2.5 text-[13px] ${muted}`}>{compare}</div>
-        {chevron}
-      </section>
-    );
-  }
-
-  return (
-    <section {...open} className={`${wrap} ${over ? '' : 'bg-hero'}`} style={over ? { backgroundColor: '#7F1D3A' } : undefined} aria-label={over ? 'Over your limit. Open insights' : 'Left to spend. Open insights'}>
-      <div className="flex items-center justify-between">
-        <span className={`text-[13px] font-semibold ${muted}`}>{over ? `Over your ${s.monthName} limit` : `Left to spend in ${s.monthName}`}</span>
-        {over
-          ? <span className={badge}>Limit {formatInr(s.limit)}</span>
-          : s.streak >= 2 && <span className={badge}>{s.streak}-day streak</span>}
-      </div>
-      <div className={`my-2 mb-3 font-extrabold leading-[1.05] tracking-tight ${heroSizeClass(over ? `${formatInr(s.over)} over` : formatInr(s.left))}`}>{over ? `${formatInr(s.over)} over` : formatInr(s.left)}</div>
-      <div className="h-2 overflow-hidden rounded bg-white/20" role="progressbar" aria-valuenow={s.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Share of limit spent">
-        <div className={`h-2 rounded ${over ? 'bg-rose-300' : 'bg-gold'}`} style={{ width: `${s.pct}%` }} />
-      </div>
-      <div className={`mt-2.5 flex justify-between text-[13px] ${muted}`}>
-        <span>{over ? `Spent ${formatInr(s.spent)}` : `About ${formatInr(s.perDay)} a day`}</span>
-        <span>{over ? `Resets on ${s.resetLabel}` : `${s.daysLeft} ${s.daysLeft === 1 ? 'day' : 'days'} left`}</span>
-      </div>
-      <button type="button" onClick={(e) => { e.stopPropagation(); onEditLimit(); }} className={`mt-2 text-xs font-bold underline underline-offset-2 ${muted}`}>Edit limit</button>
-      {chevron}
-    </section>
-  );
-};
 
 export const Home = () => {
   const { currentUser } = useAuth();
@@ -148,8 +90,8 @@ export const Home = () => {
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-5 lg:items-start lg:gap-6">
       <div className="flex flex-col gap-4 lg:col-span-3">
       {ready
-        ? <Hero s={stats} onEditLimit={() => setLimitOpen(true)} onOpen={() => navigate('/activity', { state: { backTo: '/', backLabel: 'Home' } })} />
-        : <div className="h-[196px] animate-pulse rounded-[28px] bg-line" aria-hidden="true" />}
+        ? <LimitCircle s={stats} onEditLimit={() => setLimitOpen(true)} onOpen={() => navigate('/activity', { state: { backTo: '/', backLabel: 'Home' } })} />
+        : <div className="h-[320px] animate-pulse rounded-[28px] bg-line" aria-hidden="true" />}
 
       {ready && expenses.length === 0 && incomes.length === 0 && (
         <p className="rounded-2xl border border-dashed border-line bg-surface p-4 text-center text-sm text-muted">
@@ -222,21 +164,6 @@ export const Home = () => {
             </div>
           ))}
         </section>
-      )}
-
-      {ready && stats.state === 'track' && coming.length === 0 && (
-        <button
-          type="button"
-          onClick={() => setLimitOpen(true)}
-          className="flex items-center gap-3 rounded-[18px] border border-dashed border-brand bg-brand-soft p-3.5 text-left"
-        >
-          <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-surface text-lg font-bold text-brand-ink">◎</span>
-          <span className="flex-1">
-            <span className="block text-sm font-bold text-brand-ink">Set a monthly limit</span>
-            <span className="block text-xs text-muted">Optional. See what is left to spend each day.</span>
-          </span>
-          <span className="text-lg text-brand-ink">›</span>
-        </button>
       )}
 
       {recent.length > 0 && (

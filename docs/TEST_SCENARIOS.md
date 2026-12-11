@@ -116,3 +116,11 @@ Run locally with `npm run dev`, sign in with a **test account**, then Settings >
 - [ ] Empty period: only the list's empty message shows (no blank charts).
 - [ ] Category chips: a fade shows on the right while more chips are hidden and disappears at the end; the first time in a session the row slides slightly and settles back (not with reduced motion on).
 - [ ] Insights screen: a By category card lists every category with bar and percentage, under the split chart.
+
+## Home circle
+- [ ] The circle fills to the share of the limit left, rising once on load with a slow wave on top; the amount is readable at low and high fill.
+- [ ] Under 15% left the water turns amber; over the limit the circle is empty with a rose outline and "₹X over"; with no limit it is dashed with "Set a monthly limit".
+- [ ] A very large amount (e.g. ₹1,00,00,000) stays inside the circle.
+- [ ] Tap the circle card: opens Activity with a back arrow to Home. Edit limit does not.
+- [ ] Under the circle, one alert card appears only when a category budget is near or over ("Food is over budget..."), and opens Plan > budgets; with all budgets fine there is no budget card.
+- [ ] With reduced motion on, no animation, the circle is simply filled.

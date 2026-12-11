@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanAmount, compactInr, dateStrToISO, formatInr, localDateStr, recentRepeats, setAmountsHidden, sortByUsage } from '../src/lib/quickAdd.js';
 import { netSummary, personStatus, visiblePeople } from '../src/lib/people.js';
-import { donutSizeClass, heroSizeClass, homeStats } from '../src/lib/homeStats.js';
+import { circleFill, circleFontPx, donutSizeClass, heroSizeClass, homeStats } from '../src/lib/homeStats.js';
 
 describe('quick add helpers', () => {
   it('cleans amounts to digits and two decimals', () => {
@@ -93,5 +93,18 @@ describe('donutSizeClass', () => {
     expect(donutSizeClass('₹1,150')).toBe('text-xl');
     expect(donutSizeClass('₹2,59,182.75')).toBe('text-[15px]');
     expect(donutSizeClass('₹1,00,00,000.50')).toBe('text-xs');
+  });
+});
+
+describe('limit circle', () => {
+  it('fills with the share of the limit still left, and is empty when over or without a limit', () => {
+    expect(circleFill({ state: 'limit', limit: 10000, left: 2500 })).toBe(0.25);
+    expect(circleFill({ state: 'over', limit: 10000, left: 0 })).toBe(0);
+    expect(circleFill({ state: 'track', limit: 0, left: 0 })).toBe(0);
+  });
+  it('shrinks the amount text with its length, never below 13px or above 32px', () => {
+    expect(circleFontPx('₹950')).toBe(32);
+    expect(circleFontPx('₹4,61,485')).toBeLessThan(28);
+    expect(circleFontPx('₹1,00,00,000 over')).toBeGreaterThanOrEqual(13);
   });
 });
